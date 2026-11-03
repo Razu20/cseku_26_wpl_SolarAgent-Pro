@@ -95,10 +95,6 @@ const credentials = z.object({
   password: z.string().min(8).max(128),
 });
 
-const loginCredentials = credentials.extend({
-  role: z.enum(['admin', 'customer', 'technician', 'supplier']).default('customer'),
-});
-
 const registration = credentials.extend({
   role: z.enum(['customer', 'technician', 'supplier']).default('customer'),
   fullName: z.string().trim().min(2),
@@ -119,12 +115,12 @@ const registration = credentials.extend({
 
 // 1. LOGIN
 authRoutes.post('/login', async (req, res) => {
-  const parsed = loginCredentials.safeParse(req.body);
+  const parsed = credentials.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
   try {
     const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email));
-    if (!user || user.role !== parsed.data.role || !verifyPassword(parsed.data.password, user.passwordHash)) {
+    if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
       return res.status(401).json({ error: 'invalid_credentials' });
     }
     if (!user.isActive) {

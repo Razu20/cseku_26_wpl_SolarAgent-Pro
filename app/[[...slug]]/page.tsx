@@ -1,4 +1,8 @@
 'use client';
+import { AdminWorksPage } from '../../src/screens/AdminWorksPage';
+import { AdminSubmissionsPage } from '../../src/screens/AdminSubmissionsPage';
+import { AdminEnquiriesPage } from '../../src/screens/AdminEnquiriesPage';
+import { SupplierSubmissionPage } from '../../src/screens/SupplierSubmissionPage';
 
 import { usePathname, notFound } from 'next/navigation';
 import { LandingPage } from '../../src/screens/LandingPage';
@@ -13,8 +17,10 @@ import { MonitoringPage } from '../../src/screens/MonitoringPage';
 import { AuditPage } from '../../src/screens/AuditPage';
 import { AdminPanelPage } from '../../src/screens/AdminPanelPage';
 import { CustomerPanelPage } from '../../src/screens/CustomerPanelPage';
+import { AdminSuppliersPage } from '../../src/screens/AdminSuppliersPage';
 import { AdminDashboardPage } from '../../src/screens/AdminDashboardPage';
 import { RecoveryPage } from '../../src/screens/RecoveryPage';
+import { SupplierPanelPage } from '../../src/screens/SupplierPanelPage';
 import { TechnicianPanelPage } from '../../src/screens/TechnicianPanelPage';
 import { AuthPage } from '../../src/screens/AuthPage';
 import { ProductDetailsPage } from '../../src/screens/ProductDetailsPage';
@@ -43,8 +49,8 @@ export default function Page() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
 
-  if (pathname === '/') return <LandingPage />;
-  if (segments[0] === 'products' && segments[1]) return <ProductDetailsPage id={segments[1]} />;
+  if (['/', '/about', '/project-types', '/equipments', '/how-we-work', '/contact'].includes(pathname)) return <LandingPage key={pathname} />;
+  if (segments[0] === 'products' && segments[1]) return <LandingPage><ProductDetailsPage id={segments[1]} /></LandingPage>;
   if (pathname === '/forgot-password') return <RecoveryPage />;
   if (pathname === '/reset-password') return <RecoveryPage reset />;
   if (pathname === '/login' || pathname === '/signup') {
@@ -62,16 +68,25 @@ export default function Page() {
     case '/recommendations': content = <RecommendationPage />; break;
     case '/monitoring': content = <MonitoringPage />; break;
     case '/audit': content = <AuditPage />; break;
+    case '/supplier/add-equipment': content = <SupplierSubmissionPage key={pathname} kind="equipment" />; break;
+    case '/supplier/add-project': content = <SupplierSubmissionPage key={pathname} kind="project" />; break;
+    case '/supplier/submissions': content = <SupplierSubmissionPage key={pathname} />; break;
+    case '/admin/works': content = <AdminWorksPage />; break;
+    case '/admin/submissions': content = <AdminSubmissionsPage />; break;
+    case '/admin/enquiries': content = <AdminEnquiriesPage />; break;
+    case '/supplier': content = <SupplierPanelPage />; break;
     case '/technician': content = <TechnicianPanelPage />; break;
     case '/customer': content = <CustomerPanelPage />; break;
+    case '/admin/suppliers': content = <AdminSuppliersPage />; break;
     case '/admin/dashboard': content = <AdminDashboardPage />; break;
     default:
       if (segments[0] === 'admin' && adminSections[segments[1] || 'admin']) {
-        content = <AdminPanelPage section={adminSections[segments[1] || 'admin']} />;
+        content = <AdminPanelPage key={pathname} section={adminSections[segments[1] || 'admin']} />;
       } else {
         notFound();
       }
   }
 
+  if (segments[0] === 'admin' || segments[0] === 'supplier') return content;
   return <Protected><AppShell>{content}</AppShell></Protected>;
 }

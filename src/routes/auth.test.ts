@@ -25,3 +25,54 @@ describe('authentication security', () => {
     assert.equal(verifyPassword('incorrect', 'malformed'), false);
   });
 });
+
+describe('automatic account role on login', () => {
+  it('authenticates every account role with email and password alone', async (t) => {
+    const { db } = await import('../db/client');
+    const { authRoutes } = await import('./auth');
+    const { createResponse } = await import('../lib/router');
+    let account: any;
+    const password = 'LongExamplePassword!';
+    const passwordHash = hashPassword(password);
+    t.mock.method(db, 'select', () => ({ from: () => ({ where: async () => [account] }) }));
+    for (const role of ['admin', 'customer', 'technician', 'supplier']) {
+      account = { id: user.id, email: `${role}@example.com`, role, passwordHash, isActive: true };
+      const response = createResponse();
+      await authRoutes.dispatch({ method: 'POST', body: { email: account.email, password }, params: {}, query: {}, headers: {} }, response, '/login');
+      assert.equal(response.response?.status, 200, role);
+      const result = await response.response!.json();
+      assert.equal(result.user.role, role);
+      assert.equal(verifyToken(result.token)?.role, role);
+    }
+  });
+  it('uses the stored role even if a caller supplies another role', async (t) => {
+    const { db } = await import('../db/client');
+    const { authRoutes } = await import('./auth');
+    const { createResponse } = await import('../lib/router');
+    const password = 'LongExamplePassword!';
+    const account = { ...user, passwordHash: hashPassword(password), isActive: true };
+    t.mock.method(db, 'select', () => ({ from: () => ({ where: async () => [account] }) }));
+    const response = createResponse();
+    await authRoutes.dispatch({ method: 'POST', body: { email: user.email, password, role: 'admin' }, params: {}, query: {}, headers: {} }, response, '/login');
+    assert.equal(response.response?.status, 200);
+    const result = await response.response!.json();
+    assert.equal(result.user.role, 'customer');
+    assert.equal(verifyToken(result.token)?.role, 'customer');
+  });
+  it('still rejects incorrect passwords and deactivated accounts', async (t) => {
+    const { db } = await import('../db/client');
+    const { authRoutes } = await import('./auth');
+    const { createResponse } = await import('../lib/router');
+    const password = 'LongExamplePassword!';
+    const account = { ...user, role: 'admin', passwordHash: hashPassword(password), isActive: true };
+    t.mock.method(db, 'select', () => ({ from: () => ({ where: async () => [account] }) }));
+    const request = (password: string) => ({ method: 'POST', body: { email: user.email, password }, params: {}, query: {}, headers: {} });
+    const incorrect = createResponse();
+    await authRoutes.dispatch(request('IncorrectPassword!'), incorrect, '/login');
+    assert.equal(incorrect.response?.status, 401);
+    account.isActive = false;
+    const inactive = createResponse();
+    await authRoutes.dispatch(request(password), inactive, '/login');
+    assert.equal(inactive.response?.status, 403);
+  });
+});

@@ -1,3 +1,7 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
+import { SiteImage } from './SiteImage';
+import { FiZap, FiColumns } from 'react-icons/fi';
 import { useState } from 'react';
 import { addToProjectCart } from '../lib/projectCart';
 import { addToComparison, getComparisonList } from '../lib/comparisonStore';
@@ -74,92 +78,92 @@ export function ProductCard({ product, onViewDetails, onAddedToProject, onAddedT
   const imageUrl = product.image || defaultImage;
 
   return (
-    <div className="product-marketplace-card" onClick={() => onViewDetails(product)}>
-      <div className="product-card-media">
-        <img src={imageUrl} alt={product.name} loading="lazy" />
-        <div className="product-card-badges">
-          <span className="badge category-badge">{product.category}</span>
-          {product.featured && <span className="badge featured-badge">★ Featured</span>}
-          {discountPrice && <span className="badge discount-badge">Offer</span>}
-        </div>
-        <button
+    <L as="div" className="product-marketplace-card" onClick={() => onViewDetails(product)}>
+      <L as="div" className="product-card-media">
+        <SiteImage src={imageUrl} alt={product.name} loading="lazy" />
+        <L as="div" className="product-card-badges">
+          <L as="span" className="badge category-badge">{product.category}</L>
+          {product.featured && <L as="span" className="badge featured-badge">★ Featured</L>}
+          {discountPrice && <L as="span" className="badge discount-badge">Offer</L>}
+        </L>
+        <L as="button"
           className="compare-quick-btn"
           title="Compare this product"
           onClick={handleCompare}
           type="button"
         >
-          ⚖
-        </button>
-        {compareMessage && <div className="compare-toast-pill">{compareMessage}</div>}
-      </div>
+          <FiColumns aria-hidden="true" />
+        </L>
+        {compareMessage && <L as="div" className="compare-toast-pill">{compareMessage}</L>}
+      </L>
 
-      <div className="product-card-body">
-        <div className="product-card-brand-row">
-          <span className="brand-label">{displayCompany}</span>
-          {product.model && <span className="model-label">Model: {product.model}</span>}
-        </div>
+      <L as="div" className="product-card-body">
+        <L as="div" className="product-card-brand-row">
+          <L as="span" className="brand-label">{displayCompany}</L>
+          {product.model && <L as="span" className="model-label">Model: {product.model}</L>}
+        </L>
 
-        <h3 className="product-card-title" title={product.name}>
+        <L as="h3" className="product-card-title" title={product.name}>
           {product.name}
-        </h3>
+        </L>
 
         {/* Short specification line */}
-        <div className="product-card-spec-line">
+        <L as="div" className="product-card-spec-line">
           {product.capacity && (
-            <span className="spec-item">
-              ⚡ {product.capacity} {product.capacityUnit || 'W'}
-            </span>
+            <L as="span" className="spec-item">
+              <FiZap aria-hidden="true" /> {product.capacity} {product.capacityUnit || 'W'}
+            </L>
           )}
           {product.specifications?.efficiency && (
-            <span className="spec-item">η {product.specifications.efficiency}</span>
+            <L as="span" className="spec-item">η {product.specifications.efficiency}</L>
           )}
           {product.specifications?.technology && (
-            <span className="spec-item">{product.specifications.technology}</span>
+            <L as="span" className="spec-item">{product.specifications.technology}</L>
           )}
-        </div>
+        </L>
 
-        <div className="product-card-pricing-row">
-          <div className="price-block">
+        <L as="div" className="product-card-pricing-row">
+          <L as="div" className="price-block">
             {discountPrice ? (
               <>
-                <span className="current-price">৳{discountPrice.toLocaleString()}</span>
-                <span className="original-price">৳{price.toLocaleString()}</span>
+                <L as="span" className="current-price">৳{discountPrice.toLocaleString()}</L>
+                <L as="span" className="original-price">৳{price.toLocaleString()}</L>
               </>
             ) : (
-              <span className="current-price">৳{price.toLocaleString()}</span>
+              <L as="span" className="current-price">৳{price.toLocaleString()}</L>
             )}
-            <small className="unit-label">/{product.unit || 'unit'}</small>
-          </div>
+            <L as="small" className="unit-label">/{product.unit || 'unit'}</L>
+          </L>
 
-          <div className="availability-block">
+          <L as="div" className="availability-block">
             {isOutOfStock ? (
-              <span className="stock-pill out-of-stock">Out of Stock</span>
+              <L as="span" className="stock-pill out-of-stock">Out of Stock</L>
             ) : isPreOrder ? (
-              <span className="stock-pill pre-order">Pre-Order</span>
+              <L as="span" className="stock-pill pre-order">Pre-Order</L>
             ) : (
-              <span className="stock-pill in-stock">● In Stock</span>
+              <L as="span" className="stock-pill in-stock">● In Stock</L>
             )}
-          </div>
-        </div>
+          </L>
+        </L>
 
-        <div className="product-card-actions" onClick={(e) => e.stopPropagation()}>
-          <button
+        <L as="div" className="product-card-actions" onClick={(e) => e.stopPropagation()}>
+          <L as="button"
             type="button"
             className="card-btn details-btn"
             onClick={() => onViewDetails(product)}
           >
             View Details
-          </button>
-          <button
+          </L>
+          <L as="button"
             type="button"
             className={`card-btn add-btn ${justAdded ? 'added' : ''}`}
             disabled={isOutOfStock}
             onClick={handleAdd}
           >
             {justAdded ? '✓ Added!' : isOutOfStock ? 'Unavailable' : '+ Add to Project'}
-          </button>
-        </div>
-      </div>
-    </div>
+          </L>
+        </L>
+      </L>
+    </L>
   );
 }

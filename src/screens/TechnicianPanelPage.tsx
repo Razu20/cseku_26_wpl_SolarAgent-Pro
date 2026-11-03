@@ -1,371 +1,59 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
+import { ProjectFeedback } from '../components/ProjectFeedback';
+/* global KeyboardEvent */
 import { useEffect, useState } from 'react';
+import { FiTool, FiX, FiArrowRight } from 'react-icons/fi';
 import { api } from '../lib/api';
+import { WorkspaceHeading, WorkspaceMetrics, WorkspaceNotice, WorkspaceTabs, humanize, money } from '../components/WorkspaceUI';
 
+type Tab = 'jobs' | 'completed' | 'cancelled' | 'earnings' | 'profile';
+interface TechnicianData { profile: any; stats: any; recentJobs: any[]; recentPayments: any[] }
 export function TechnicianPanelPage() {
+  const [data, setData] = useState<TechnicianData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<any>({
-    totalJobs: 0,
-    completedJobs: 0,
-    activeJobs: 0,
-    pendingJobs: 0,
-    totalEarnings: 0,
-    paidEarnings: 0,
-    pendingEarnings: 0,
-    rating: 4.85,
-  });
-  const [profile, setProfile] = useState<any>(null);
-  const [jobs, setJobs] = useState<any[]>([]);
-  const [selectedJob, setSelectedJob] = useState<any | null>(null);
-  const [completionNotes, setCompletionNotes] = useState('');
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [actionSuccess, setActionSuccess] = useState('');
-  const [activeTab, setActiveTab] = useState<'jobs' | 'earnings' | 'profile'>('jobs');
-
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [tab, setTab] = useState<Tab>('jobs');
+  const [selected, setSelected] = useState<any>(null);
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  async function load() {
+    setLoading(true); setError('');
+    try { setData(await api<TechnicianData>('/technician/dashboard')); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to load assignments.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(); }, []);
   useEffect(() => {
-    loadTechnicianData();
-  }, []);
-
-  function loadTechnicianData() {
-    setLoading(true);
-    const token = localStorage.getItem('solaragent.token');
-    api<{ profile: any; stats: any; recentJobs: any[]; recentPayments: any[] }>(
-      '/technician/dashboard',
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
-      .then((data) => {
-        setProfile(data.profile);
-        setStats(data.stats);
-        setJobs(data.recentJobs || []);
-      })
-      .catch((err) => {
-        console.error('Failed to load technician dashboard:', err);
-      })
-      .finally(() => setLoading(false));
-  }
-
-  async function handleUpdateJobStatus(orderId: string, status: string) {
-    setUpdatingStatus(true);
-    setActionSuccess('');
+    if (!selected) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !saving) setSelected(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected, saving]);
+  async function update(status: string) {
+    if (!selected || saving) return;
+    if (status === 'completed' && notes.trim().length < 10) { setError('Add a completion report of at least 10 characters.'); return; }
+    setSaving(true); setError(''); setNotice('');
     try {
-      const token = localStorage.getItem('solaragent.token');
-      await api(`/technician/jobs/${orderId}/status`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ status, completionNotes }),
-      });
-
-      setActionSuccess(`Job status successfully updated to ${status.toUpperCase()}!`);
-      setSelectedJob(null);
-      setCompletionNotes('');
-      loadTechnicianData();
-    } catch (err) {
-      alert((err as Error).message || 'Failed to update job status');
-    } finally {
-      setUpdatingStatus(false);
-    }
+      await api(`/technician/jobs/${selected.id}/status`, { method: 'PATCH', body: JSON.stringify({ status, completionNotes: notes }) });
+      setSelected(null); setNotes(''); setNotice('Assignment updated.'); await load();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to update this assignment.'); }
+    finally { setSaving(false); }
   }
-
-  if (loading) {
-    return (
-      <div className="admin-loading" style={{ padding: '60px', textAlign: 'center' }}>
-        <div className="spinner-large" />
-        <p style={{ marginTop: '16px', color: 'var(--color-text-muted)' }}>Loading technician operations dashboard...</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="technician-portal-container" style={{ padding: '24px', maxWidth: '1280px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <span className="eyebrow" style={{ color: 'var(--color-brand)' }}>Certified Field Engineering</span>
-          <h1 style={{ margin: '4px 0 8px', fontSize: '26px' }}>{profile?.name || 'Technician Portal'}</h1>
-          <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '14px' }}>
-            Service Area: <strong>{profile?.serviceArea || 'Dhaka Division'}</strong> · Rating: <strong>⭐ {Number(profile?.rating || 4.85).toFixed(2)}</strong> · Availability: <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            className={`secondary-button ${activeTab === 'jobs' ? 'active' : ''}`}
-            onClick={() => setActiveTab('jobs')}
-          >
-            📋 Assigned Jobs ({jobs.length})
-          </button>
-          <button
-            type="button"
-            className={`secondary-button ${activeTab === 'earnings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('earnings')}
-          >
-            💰 Payouts & Earnings
-          </button>
-          <button
-            type="button"
-            className={`secondary-button ${activeTab === 'profile' ? 'active' : ''}`}
-            onClick={() => setActiveTab('profile')}
-          >
-            👤 My Credentials
-          </button>
-        </div>
-      </div>
-
-      {actionSuccess && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px' }}>
-          ✓ {actionSuccess}
-        </div>
-      )}
-
-      {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-        <div className="stat-card" style={{ background: 'var(--color-surface)', padding: '20px', borderRadius: '12px', border: '1px solid var(--color-border)' }}>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Jobs</span>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--color-brand)', marginTop: '4px' }}>{stats.totalJobs}</div>
-          <small style={{ color: 'var(--color-text-muted)' }}>Assigned installations</small>
-        </div>
-
-        <div className="stat-card" style={{ background: 'var(--color-surface)', padding: '20px', borderRadius: '12px', border: '1px solid var(--color-border)' }}>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active In-Progress</span>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: '#f59e0b', marginTop: '4px' }}>{stats.activeJobs}</div>
-          <small style={{ color: 'var(--color-text-muted)' }}>Scheduled / En Route</small>
-        </div>
-
-        <div className="stat-card" style={{ background: 'var(--color-surface)', padding: '20px', borderRadius: '12px', border: '1px solid var(--color-border)' }}>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Completed Jobs</span>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: '#10b981', marginTop: '4px' }}>{stats.completedJobs}</div>
-          <small style={{ color: 'var(--color-text-muted)' }}>Commissioned projects</small>
-        </div>
-
-        <div className="stat-card" style={{ background: 'var(--color-surface)', padding: '20px', borderRadius: '12px', border: '1px solid var(--color-border)' }}>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Earnings</span>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: '#3b82f6', marginTop: '4px' }}>৳{Number(stats.totalEarnings).toLocaleString()}</div>
-          <small style={{ color: 'var(--color-text-muted)' }}>Pending: ৳{Number(stats.pendingEarnings).toLocaleString()}</small>
-        </div>
-
-        <div className="stat-card" style={{ background: 'var(--color-surface)', padding: '20px', borderRadius: '12px', border: '1px solid var(--color-border)' }}>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Customer Rating</span>
-          <div style={{ fontSize: '28px', fontWeight: 700, color: '#eab308', marginTop: '4px' }}>⭐ {stats.rating} / 5.0</div>
-          <small style={{ color: 'var(--color-text-muted)' }}>Verified site reviews</small>
-        </div>
-      </div>
-
-      {/* TAB 1: ASSIGNED JOBS */}
-      {activeTab === 'jobs' && (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '12px', overflow: 'hidden' }}>
-          <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: '18px' }}>Assigned Project Installation Work Orders</h3>
-            <span style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>Showing {jobs.length} jobs</span>
-          </div>
-
-          {jobs.length === 0 ? (
-            <div style={{ padding: '48px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <span style={{ fontSize: '32px' }}>🔧</span>
-              <h4 style={{ margin: '12px 0 4px', color: 'var(--color-text-main)' }}>No Active Assignments</h4>
-              <p>You have no pending field assignments right now. New dispatch notifications will appear here.</p>
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="admin-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ background: 'var(--color-surface-soft)', textAlign: 'left', fontSize: '13px', color: 'var(--color-text-muted)' }}>
-                    <th style={{ padding: '14px 16px' }}>Order #</th>
-                    <th style={{ padding: '14px 16px' }}>System Type</th>
-                    <th style={{ padding: '14px 16px' }}>Customer & Contact</th>
-                    <th style={{ padding: '14px 16px' }}>Site Location</th>
-                    <th style={{ padding: '14px 16px' }}>Schedule</th>
-                    <th style={{ padding: '14px 16px' }}>Status</th>
-                    <th style={{ padding: '14px 16px', textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.map((job) => (
-                    <tr key={job.id} style={{ borderBottom: '1px solid var(--color-border)', fontSize: '14px' }}>
-                      <td style={{ padding: '14px 16px', fontWeight: 600 }}>
-                        {job.orderNumber}
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span className="badge" style={{ textTransform: 'uppercase', background: job.projectType === 'solar' ? '#fef3c7' : job.projectType === 'wind' ? '#e0f2fe' : '#f3e8ff', color: '#1e293b' }}>
-                          {job.projectType === 'solar' ? '☀️ Solar' : job.projectType === 'wind' ? '🌬️ Wind' : '☀️+🌬️ Hybrid'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <strong>{job.customerName}</strong>
-                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{job.contactNumber}</div>
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <div>{job.village}, {job.upazila}</div>
-                        <small style={{ color: 'var(--color-text-muted)' }}>{job.district}, {job.division}</small>
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <strong>{job.scheduledDate || 'Pending Schedule'}</strong>
-                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Slot: {job.scheduledSlot || 'Full Day'}</div>
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span className={`status-badge status-${job.status}`} style={{ textTransform: 'uppercase', fontSize: '11px' }}>
-                          {job.status}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          className="primary-button"
-                          style={{ padding: '6px 14px', fontSize: '13px' }}
-                          onClick={() => setSelectedJob(job)}
-                        >
-                          Manage Job →
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: EARNINGS & PAYOUTS */}
-      {activeTab === 'earnings' && (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '18px' }}>Commission & Earnings Breakdown</h3>
-              <p style={{ margin: '4px 0 0', color: 'var(--color-text-muted)', fontSize: '14px' }}>Platform guaranteed payouts for certified field completion</p>
-            </div>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => alert('Payout request sent to SolarAgent Pro accounts department. Direct bank transfer will be processed within 24 hours.')}
-            >
-              Request Payout (৳{Number(stats.pendingEarnings).toLocaleString()})
-            </button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '24px' }}>
-            <div style={{ padding: '20px', background: 'var(--color-surface-soft)', borderRadius: '10px' }}>
-              <span style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>Payment Method</span>
-              <h4 style={{ margin: '6px 0 0' }}>Direct Bank Transfer (EFTN / BEFTN)</h4>
-              <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', margin: '4px 0 0' }}>Account: {profile?.paymentInfo?.accountNo || 'DBBL / City Bank Account on file'}</p>
-            </div>
-            <div style={{ padding: '20px', background: 'var(--color-surface-soft)', borderRadius: '10px' }}>
-              <span style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>Commission Rate</span>
-              <h4 style={{ margin: '6px 0 0' }}>5% Turnkey EPC Commission</h4>
-              <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', margin: '4px 0 0' }}>Guaranteed minimum ৳5,000 per commissioned site</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: CREDENTIALS & PROFILE */}
-      {activeTab === 'profile' && (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '24px' }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: '18px' }}>Technician Credentials & Certifications</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px' }}>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Full Name</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.name}</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Contact Mobile</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.contactNumber}</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Email Address</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.email}</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Assigned Service Area</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.serviceArea || 'All Bangladesh'}</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Solar PV Experience</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.solarExperienceYears || 3} Years</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Wind Turbine Experience</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.windExperienceYears || 1} Years</div>
-            </div>
-            <div>
-              <label style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Hybrid & Battery Experience</label>
-              <div style={{ fontWeight: 600, fontSize: '16px', marginTop: '2px' }}>{profile?.hybridExperienceYears || 2} Years</div>
-            </div>
-          </div>
-
-          <div style={{ marginTop: '24px' }}>
-            <label style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'block', marginBottom: '8px' }}>Approved Skills & Competencies</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {((profile?.skills as string[]) || ['Solar PV Mounting', 'Inverter Telemetry', 'LiFePO4 Storage Synchronization', 'SREDA Net-Metering Compliance']).map((skill, idx) => (
-                <span key={idx} style={{ background: '#ecfdf5', color: '#065f46', padding: '6px 12px', borderRadius: '16px', fontSize: '13px', fontWeight: 500 }}>
-                  ✓ {skill}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* JOB MANAGEMENT MODAL */}
-      {selectedJob && (
-        <div className="modal-backdrop" onClick={() => setSelectedJob(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ background: 'var(--color-surface)', maxWidth: '600px', width: '100%', borderRadius: '16px', padding: '28px', border: '1px solid var(--color-border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-              <div>
-                <span className="eyebrow">Work Order Management</span>
-                <h3 style={{ margin: '4px 0 0', fontSize: '20px' }}>Order #{selectedJob.orderNumber}</h3>
-              </div>
-              <button type="button" className="icon-button" onClick={() => setSelectedJob(null)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>✕</button>
-            </div>
-
-            <div style={{ background: 'var(--color-surface-soft)', padding: '16px', borderRadius: '10px', marginBottom: '20px', fontSize: '14px' }}>
-              <div><strong>Customer:</strong> {selectedJob.customerName} ({selectedJob.contactNumber})</div>
-              <div><strong>Site Address:</strong> {selectedJob.address || `${selectedJob.village}, ${selectedJob.upazila}, ${selectedJob.district}`}</div>
-              <div><strong>System Type:</strong> {selectedJob.projectType.toUpperCase()} ({selectedJob.configuration?.system || 'on-grid'})</div>
-              <div><strong>Scheduled Date:</strong> {selectedJob.scheduledDate || 'Today'} ({selectedJob.scheduledSlot || 'full_day'})</div>
-              <div><strong>Current Status:</strong> <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{selectedJob.status}</span></div>
-            </div>
-
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Field Inspection & Completion Notes:</label>
-              <textarea
-                rows={3}
-                style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--color-border)', boxSizing: 'border-box' }}
-                placeholder="Enter inverter serial numbers, open-circuit voltage tests (Voc), earth-resistance check, or customer handover comments..."
-                value={completionNotes}
-                onChange={(e) => setCompletionNotes(e.target.value)}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setSelectedJob(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="secondary-button"
-                style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }}
-                disabled={updatingStatus}
-                onClick={() => handleUpdateJobStatus(selectedJob.id, 'installation_in_progress')}
-              >
-                🚗 Mark In Progress / En Route
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                style={{ background: '#10b981', borderColor: '#10b981', color: 'white' }}
-                disabled={updatingStatus}
-                onClick={() => handleUpdateJobStatus(selectedJob.id, 'completed')}
-              >
-                ✓ Complete & Commission Site
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const jobs = (data?.recentJobs || []).filter(job => tab === 'completed' ? job.status === 'completed' : tab === 'cancelled' ? ['cancelled', 'refunded'].includes(job.status) : !['completed', 'cancelled', 'refunded'].includes(job.status));
+  const stats = data?.stats;
+  const profile = data?.profile;
+  const value = (key: string) => stats?.[key] ?? (loading ? '…' : '—');
+  return <L as="main" className="workspace-dashboard technician-overview">
+    <WorkspaceHeading label="Technician workspace" title="Your fieldwork, organized." onRefresh={() => void load()} busy={loading}>Review assigned installations, update progress, and follow your earnings.</WorkspaceHeading>
+    <WorkspaceNotice error={selected ? '' : error} notice={notice} />{data && <L as="p" className={`technician-work-status${data.profile.availability === 'busy' ? ' is-busy' : ''}`}><FiTool aria-hidden="true" /><L as="strong">{humanize(data.profile.availability)}</L>{data.profile.availability === 'busy' ? 'Finish your current project before taking another assignment.' : 'Your assignment availability is managed by the operations team.'}</L>}
+    <WorkspaceMetrics metrics={[{ label: 'Assigned jobs', value: value('totalJobs') }, { label: 'Active jobs', value: value('activeJobs') }, { label: 'Completed', value: value('completedJobs') }, { label: 'Pending earnings', value: stats ? money(stats.pendingEarnings) : '—' }]} />
+    <WorkspaceTabs<Tab> selected={tab} onSelect={setTab} tabs={[{ id: 'jobs', label: 'Active projects' }, { id: 'completed', label: 'Completed projects' }, { id: 'cancelled', label: 'Cancelled projects' }, { id: 'earnings', label: 'Earnings & payments' }, { id: 'profile', label: 'My credentials' }]} />
+    {loading && !data && <L as="p" role="status">Loading your workspace…</L>}
+    {['jobs', 'completed', 'cancelled'].includes(tab) && data && <L as="section" className="workspace-section"><L as="div" className="workspace-section-heading"><L as="h2">{tab === 'completed' ? 'Completed installations' : tab === 'cancelled' ? 'Cancelled projects' : 'Installation assignments'}</L><L as="span">{jobs.length} projects</L></L>{jobs.length === 0 ? <L as="div" className="workspace-empty"><FiTool aria-hidden="true" /><L as="h3">No projects in this view.</L><L as="p">Projects appear here as their status changes.</L></L> : <L as="div" className="workspace-records">{jobs.map(job => <L as="article" key={job.id}><L as="div"><L as="span" className="eyebrow">{humanize(job.projectType)} · {job.orderNumber}</L><L as="h3">{job.customerName}</L><L as="p">{[job.village, job.upazila, job.district].filter(Boolean).join(', ')}</L><L as="a" href={`tel:${job.contactNumber}`}>{job.contactNumber}</L></L><L as="div"><L as="span" className="workspace-status">{humanize(job.status)}</L><L as="p">{job.scheduledDate || 'Schedule pending'}<L as="br" />{humanize(job.scheduledSlot)}</L></L><L as="button" className="secondary-button" onClick={() => { setSelected(job); setNotes(''); setError(''); }}>{job.status === 'completed' ? 'View report & review' : ['cancelled', 'refunded'].includes(job.status) ? 'View project' : 'Manage job'} <FiArrowRight aria-hidden="true" /></L></L>)}</L>}</L>}
+    {tab === 'earnings' && data && <L as="section" className="workspace-section"><L as="h2">Earnings & payment history</L><WorkspaceMetrics metrics={[{ label: 'Total earnings', value: money(stats.totalEarnings) }, { label: 'Paid', value: money(stats.paidEarnings) }, { label: 'Pending', value: money(stats.pendingEarnings) }]} />{data.recentPayments.length === 0 ? <L as="p">No payment records yet.</L> : <L as="div" className="workspace-table-scroll"><L as="table" className="workspace-table"><L as="thead"><L as="tr"><L as="th">Payment type</L><L as="th">Amount</L><L as="th">Status</L><L as="th">Method</L></L></L><L as="tbody">{data.recentPayments.map(payment => <L as="tr" key={payment.id}><L as="td">{humanize(payment.paymentType)}</L><L as="td">{money(payment.amount)}</L><L as="td">{humanize(payment.status)}</L><L as="td">{humanize(payment.method)}</L></L>)}</L></L></L>}</L>}
+    {tab === 'profile' && profile && <L as="section" className="workspace-section"><L as="h2">Your professional profile</L><L as="dl" className="workspace-profile">{[['Name', profile.name], ['Email', profile.email], ['Phone', profile.contactNumber], ['Service area', profile.serviceArea], ['Availability', humanize(profile.availability)], ['Account status', profile.active ? 'Active' : 'Pending verification'], ['Solar experience', profile.solarExperienceYears == null ? null : `${profile.solarExperienceYears} years`], ['Wind experience', profile.windExperienceYears == null ? null : `${profile.windExperienceYears} years`]].map(([label, value]) => <L as="div" key={label}><L as="dt">{label}</L><L as="dd">{value || 'Not provided'}</L></L>)}</L><L as="h3">Registered skills</L><L as="p">{profile.skills?.length ? profile.skills.join(' · ') : 'No skills recorded yet.'}</L></L>}
+    {selected && <L as="div" className="workspace-dialog-backdrop"><L as="section" className="workspace-dialog" role="dialog" aria-modal="true" aria-labelledby="job-title"><L as="div" className="workspace-section-heading"><L as="div"><L as="span" className="eyebrow">Assignment {selected.orderNumber}</L><L as="h2" id="job-title">{selected.status === 'completed' ? 'Completion report & feedback' : 'Update installation progress'}</L></L><L as="button" autoFocus className="workspace-icon-button" aria-label="Close job" onClick={() => setSelected(null)} disabled={saving}><FiX /></L></L><L as="p">{selected.customerName} · {[selected.village, selected.district].filter(Boolean).join(', ')}</L><L as="p">Current status: <L as="strong">{humanize(selected.status)}</L></L>{selected.status === 'completed' ? <ProjectFeedback order={selected} /> : !['cancelled', 'refunded'].includes(selected.status) && <L as="label">Completion report & handover feedback<L as="textarea" rows={4} value={notes} onChange={event => setNotes(event.target.value)} minLength={10} maxLength={4000} placeholder="Describe the completed work, checks, and handover. Required to confirm completion." /></L>}<WorkspaceNotice error={error} /><L as="div" className="workspace-dialog-actions"><L as="button" className="secondary-button" disabled={saving} onClick={() => setSelected(null)}>Cancel</L>{selected.status === 'assigned' && <L as="button" className="primary-button" disabled={saving} onClick={() => void update('installation_in_progress')}>Start installation</L>}{['installation_in_progress', 'in_progress'].includes(selected.status) && <L as="button" className="primary-button" disabled={saving} onClick={() => void update('completed')}>Confirm completion</L>}</L></L></L>}
+  </L>;
 }

@@ -1,3 +1,5 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
 import { useState, useMemo } from 'react';
 
 export interface PackageCustomizerProps {
@@ -105,48 +107,48 @@ export function PackageCustomizerModal({
   }
 
   return (
-    <div className="doc-modal-overlay">
-      <div className="doc-modal-content" style={{ maxWidth: '850px' }}>
-        <div className="doc-modal-actions">
-          <div>
-            <span className="eyebrow">Package Customizer</span>
-            <h2 style={{ margin: '4px 0 0 0' }}>Customize {originalPackage.name}</h2>
-          </div>
-          <button className="text-button" onClick={onClose} type="button">
+    <L as="div" className="doc-modal-overlay">
+      <L as="div" className="doc-modal-content" style={{ maxWidth: '850px' }}>
+        <L as="div" className="doc-modal-actions">
+          <L as="div">
+            <L as="span" className="eyebrow">Package Customizer</L>
+            <L as="h2" style={{ margin: '4px 0 0 0' }}>Customize {originalPackage.name}</L>
+          </L>
+          <L as="button" className="text-button" onClick={onClose} type="button">
             ✕ Close
-          </button>
-        </div>
+          </L>
+        </L>
 
-        <div className="customizer-grid">
+        <L as="div" className="customizer-grid">
           {/* Controls Column */}
-          <div className="customizer-controls">
-            <h4 style={{ margin: '0 0 12px 0', borderBottom: '1px solid #edf2f7', paddingBottom: '6px' }}>
+          <L as="div" className="customizer-controls">
+            <L as="h4" style={{ margin: '0 0 12px 0', borderBottom: '1px solid #edf2f7', paddingBottom: '6px' }}>
               Equipment Adjustments
-            </h4>
+            </L>
 
             {/* Panel Selector & Qty */}
-            <div className="form-group" style={{ marginBottom: '16px' }}>
-              <label>Solar Panel Model</label>
-              <select value={panelId} onChange={(e) => setPanelId(e.target.value)}>
+            <L as="div" className="form-group" style={{ marginBottom: '16px' }}>
+              <L as="label">Solar Panel Model</L>
+              <L as="select" value={panelId} onChange={(e) => setPanelId(e.target.value)}>
                 {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <L as="option" key={m.id} value={m.id}>
                     {m.name} ({m.wattage || 550}W) · BDT {Number(m.price).toLocaleString()}
-                  </option>
+                  </L>
                 ))}
-              </select>
-            </div>
+              </L>
+            </L>
 
-            <div className="form-group" style={{ marginBottom: '16px' }}>
-              <label>Panel Quantity (Current: {panelQty} Panels)</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
+            <L as="div" className="form-group" style={{ marginBottom: '16px' }}>
+              <L as="label">Panel Quantity (Current: {panelQty} Panels)</L>
+              <L as="div" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <L as="button"
                   type="button"
                   className="secondary-button"
                   onClick={() => setPanelQty(Math.max(2, panelQty - 1))}
                 >
                   -
-                </button>
-                <input
+                </L>
+                <L as="input"
                   type="number"
                   min="2"
                   max="60"
@@ -154,35 +156,35 @@ export function PackageCustomizerModal({
                   onChange={(e) => setPanelQty(Math.max(2, Number(e.target.value)))}
                   style={{ width: '80px', textAlign: 'center' }}
                 />
-                <button
+                <L as="button"
                   type="button"
                   className="secondary-button"
                   onClick={() => setPanelQty(panelQty + 1)}
                 >
                   +
-                </button>
-                <span style={{ fontSize: '13px', color: '#718096' }}>
+                </L>
+                <L as="span" style={{ fontSize: '13px', color: '#718096' }}>
                   = {recalculatedCapacityKwp} kWp Total PV
-                </span>
-              </div>
-            </div>
+                </L>
+              </L>
+            </L>
 
             {/* Inverter Selector */}
-            <div className="form-group" style={{ marginBottom: '16px' }}>
-              <label>Inverter Model</label>
-              <select value={inverterId} onChange={(e) => setInverterId(e.target.value)}>
+            <L as="div" className="form-group" style={{ marginBottom: '16px' }}>
+              <L as="label">Inverter Model</L>
+              <L as="select" value={inverterId} onChange={(e) => setInverterId(e.target.value)}>
                 {inverters.map((inv) => (
-                  <option key={inv.id} value={inv.id}>
+                  <L as="option" key={inv.id} value={inv.id}>
                     {inv.name} · BDT {Number(inv.price).toLocaleString()}
-                  </option>
+                  </L>
                 ))}
-              </select>
-            </div>
+              </L>
+            </L>
 
             {/* Battery Storage Options */}
-            <div className="form-group" style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input
+            <L as="div" className="form-group" style={{ marginBottom: '16px' }}>
+              <L as="label" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <L as="input"
                   type="checkbox"
                   checked={hasBattery}
                   onChange={(e) => {
@@ -190,33 +192,33 @@ export function PackageCustomizerModal({
                     if (e.target.checked && batteryQty === 0) setBatteryQty(1);
                   }}
                 />
-                <strong>Include Energy Storage Battery Bank</strong>
-              </label>
+                <L as="strong">Include Energy Storage Battery Bank</L>
+              </L>
 
               {hasBattery && (
-                <div style={{ marginTop: '8px', paddingLeft: '16px', borderLeft: '2px solid #cbd5e0' }}>
-                  <select
+                <L as="div" style={{ marginTop: '8px', paddingLeft: '16px', borderLeft: '2px solid #cbd5e0' }}>
+                  <L as="select"
                     value={batteryId}
                     onChange={(e) => setBatteryId(e.target.value)}
                     style={{ marginBottom: '8px' }}
                   >
                     {batteries.map((b) => (
-                      <option key={b.id} value={b.id}>
+                      <L as="option" key={b.id} value={b.id}>
                         {b.name} · BDT {Number(b.price).toLocaleString()}
-                      </option>
+                      </L>
                     ))}
-                  </select>
+                  </L>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '13px' }}>Battery Units:</span>
-                    <button
+                  <L as="div" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <L as="span" style={{ fontSize: '13px' }}>Battery Units:</L>
+                    <L as="button"
                       type="button"
                       className="secondary-button"
                       onClick={() => setBatteryQty(Math.max(1, batteryQty - 1))}
                     >
                       -
-                    </button>
-                    <input
+                    </L>
+                    <L as="input"
                       type="number"
                       min="1"
                       max="12"
@@ -224,95 +226,95 @@ export function PackageCustomizerModal({
                       onChange={(e) => setBatteryQty(Math.max(1, Number(e.target.value)))}
                       style={{ width: '60px', textAlign: 'center' }}
                     />
-                    <button
+                    <L as="button"
                       type="button"
                       className="secondary-button"
                       onClick={() => setBatteryQty(batteryQty + 1)}
                     >
                       +
-                    </button>
-                  </div>
-                </div>
+                    </L>
+                  </L>
+                </L>
               )}
-            </div>
+            </L>
 
             {/* Installation Toggle */}
-            <div className="form-group">
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input
+            <L as="div" className="form-group">
+              <L as="label" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <L as="input"
                   type="checkbox"
                   checked={includeInstallation}
                   onChange={(e) => setIncludeInstallation(e.target.checked)}
                 />
-                <span>Include Certified Turnkey Installation & Testing Service</span>
-              </label>
-            </div>
-          </div>
+                <L as="span">Include Certified Turnkey Installation & Testing Service</L>
+              </L>
+            </L>
+          </L>
 
           {/* Real-time Recalculated Summary Column */}
-          <div className="customizer-summary" style={{ background: '#f7fafc', padding: '20px', borderRadius: '8px' }}>
-            <h4 style={{ margin: '0 0 12px 0', borderBottom: '1px solid #edf2f7', paddingBottom: '6px' }}>
+          <L as="div" className="customizer-summary" style={{ background: '#f7fafc', padding: '20px', borderRadius: '8px' }}>
+            <L as="h4" style={{ margin: '0 0 12px 0', borderBottom: '1px solid #edf2f7', paddingBottom: '6px' }}>
               Live Recalculation
-            </h4>
+            </L>
 
-            <div className="metric-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
-              <div className="metric-card teal" style={{ padding: '10px' }}>
-                <span>Capacity</span>
-                <strong style={{ fontSize: '18px' }}>{recalculatedCapacityKwp} kWp</strong>
-                <small>Original: {originalPackage.capacityKwp} kWp</small>
-              </div>
-              <div className="metric-card green" style={{ padding: '10px' }}>
-                <span>Expected Output</span>
-                <strong style={{ fontSize: '18px' }}>{expectedMonthlyGenerationKwh} kWh/mo</strong>
-                <small>Est. BDT {Math.round(expectedMonthlyGenerationKwh * 8.5).toLocaleString()} save</small>
-              </div>
-            </div>
+            <L as="div" className="metric-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+              <L as="div" className="metric-card teal" style={{ padding: '10px' }}>
+                <L as="span">Capacity</L>
+                <L as="strong" style={{ fontSize: '18px' }}>{recalculatedCapacityKwp} kWp</L>
+                <L as="small">Original: {originalPackage.capacityKwp} kWp</L>
+              </L>
+              <L as="div" className="metric-card green" style={{ padding: '10px' }}>
+                <L as="span">Expected Output</L>
+                <L as="strong" style={{ fontSize: '18px' }}>{expectedMonthlyGenerationKwh} kWh/mo</L>
+                <L as="small">Est. BDT {Math.round(expectedMonthlyGenerationKwh * 8.5).toLocaleString()} save</L>
+              </L>
+            </L>
 
-            <div style={{ fontSize: '13px', lineHeight: '1.8', color: '#4a5568', marginBottom: '16px' }}>
-              <div><strong>Required Roof Area:</strong> ~{requiredRooftopAreaSqFt} sq ft</div>
-              <div><strong>Panels:</strong> {panelQty} × {currentPanel?.brand || 'Solar Module'}</div>
-              <div><strong>Inverter:</strong> {currentInverter?.name}</div>
-              <div>
-                <strong>Battery:</strong> {hasBattery && currentBattery ? `${batteryQty} × ${currentBattery.name}` : 'None'}
-              </div>
-              <div><strong>Installation:</strong> {includeInstallation ? 'Certified Engineer Team' : 'Equipment Only'}</div>
-            </div>
+            <L as="div" style={{ fontSize: '13px', lineHeight: '1.8', color: '#4a5568', marginBottom: '16px' }}>
+              <L as="div"><L as="strong">Required Roof Area:</L> ~{requiredRooftopAreaSqFt} sq ft</L>
+              <L as="div"><L as="strong">Panels:</L> {panelQty} × {currentPanel?.brand || 'Solar Module'}</L>
+              <L as="div"><L as="strong">Inverter:</L> {currentInverter?.name}</L>
+              <L as="div">
+                <L as="strong">Battery:</L> {hasBattery && currentBattery ? `${batteryQty} × ${currentBattery.name}` : 'None'}
+              </L>
+              <L as="div"><L as="strong">Installation:</L> {includeInstallation ? 'Certified Engineer Team' : 'Equipment Only'}</L>
+            </L>
 
             {/* Compatibility Warnings */}
             {warnings.length > 0 && (
-              <div className="notice" style={{ borderColor: '#ecc94b', background: '#fefcbf', color: '#975a16', fontSize: '12px', marginBottom: '16px' }}>
+              <L as="div" className="notice" style={{ borderColor: '#ecc94b', background: '#fefcbf', color: '#975a16', fontSize: '12px', marginBottom: '16px' }}>
                 {warnings.map((w, idx) => (
-                  <div key={idx}>{w}</div>
+                  <L as="div" key={idx}>{w}</L>
                 ))}
-              </div>
+              </L>
             )}
 
             {/* Price Comparison */}
-            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#718096' }}>
-                <span>Standard Package Price:</span>
-                <span>BDT {originalTotal.toLocaleString()}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: 'bold', color: '#2b6cb0', marginTop: '4px' }}>
-                <span>Customized Total:</span>
-                <span>BDT {recalculatedTotal.toLocaleString()}</span>
-              </div>
-              <div style={{ textAlign: 'right', fontSize: '12px', color: priceDifference >= 0 ? '#38a169' : '#e53e3e', fontWeight: '600' }}>
+            <L as="div" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px', marginBottom: '16px' }}>
+              <L as="div" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#718096' }}>
+                <L as="span">Standard Package Price:</L>
+                <L as="span">BDT {originalTotal.toLocaleString()}</L>
+              </L>
+              <L as="div" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: 'bold', color: '#2b6cb0', marginTop: '4px' }}>
+                <L as="span">Customized Total:</L>
+                <L as="span">BDT {recalculatedTotal.toLocaleString()}</L>
+              </L>
+              <L as="div" style={{ textAlign: 'right', fontSize: '12px', color: priceDifference >= 0 ? '#38a169' : '#e53e3e', fontWeight: '600' }}>
                 {priceDifference >= 0 ? `+ BDT ${priceDifference.toLocaleString()}` : `- BDT ${Math.abs(priceDifference).toLocaleString()}`} vs standard
-              </div>
-            </div>
+              </L>
+            </L>
 
-            <button
+            <L as="button"
               className="primary-button"
               style={{ width: '100%' }}
               onClick={handleConfirm}
               type="button"
             >
               ✓ Proceed with Customized Package
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+            </L>
+          </L>
+        </L>
+      </L>
+    </L>
   );
 }

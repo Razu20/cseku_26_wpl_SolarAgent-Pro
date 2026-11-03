@@ -419,6 +419,8 @@ export const orders = pgTable('orders', {
   cancellationReason: text('cancellation_reason'),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   cancelledBy: text('cancelled_by'),
+  completionFeedback: text('completion_feedback'),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
   emailSent: boolean('email_sent').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
@@ -553,4 +555,43 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   usedAt: timestamp('used_at', { withTimezone: true }),
+});
+
+// Supplier drafts are separate from the public catalog until an administrator publishes them.
+export const supplierSubmissions = pgTable('supplier_submissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  supplierId: uuid('supplier_id').notNull().references(() => users.id),
+  companyId: uuid('company_id').notNull().references(() => companies.id),
+  kind: text('kind').notNull(),
+  status: text('status').notNull().default('pending'),
+  details: jsonb('details').notNull(),
+  reviewNote: text('review_note'),
+  reviewedBy: uuid('reviewed_by').references(() => users.id),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  productId: uuid('product_id').references(() => productCatalog.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+
+export const existingWorks = pgTable('existing_works', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  location: text('location').notNull(),
+  projectType: text('project_type').notNull(),
+  image: text('image').notNull(),
+  capacity: text('capacity'),
+  completedOn: text('completed_on'),
+  published: boolean('published').notNull().default(false),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+export const technicianReviews = pgTable('technician_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull().unique().references(() => orders.id),
+  technicianId: uuid('technician_id').notNull().references(() => technicians.id),
+  customerId: uuid('customer_id').notNull().references(() => users.id),
+  rating: integer('rating').notNull(),
+  feedback: text('feedback').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 });

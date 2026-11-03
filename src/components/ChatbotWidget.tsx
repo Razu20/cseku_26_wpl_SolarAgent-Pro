@@ -1,3 +1,6 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
+import { FiMessageSquare, FiZap, FiPackage, FiX } from 'react-icons/fi';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 
@@ -132,103 +135,103 @@ export function ChatbotWidget({ context }: { context?: ChatbotContextProps }) {
         ];
 
   return (
-    <div className="chatbot-widget-container">
+    <L as="div" className="chatbot-widget-container">
       {!isOpen && (
-        <button
+        <L as="button"
           className="chatbot-fab"
           onClick={() => setIsOpen(true)}
           title="Open SolarAgent AI Assistant"
           aria-label="Open AI Assistant"
         >
-          <span className="chatbot-fab-icon">🤖</span>
-          <span className="chatbot-fab-text">AI Assistant</span>
-          {context?.validationError && <span className="chatbot-fab-badge">!</span>}
-        </button>
+          <L as="span" className="chatbot-fab-icon"><FiMessageSquare aria-hidden="true" /></L>
+          <L as="span" className="chatbot-fab-text">AI Assistant</L>
+          {context?.validationError && <L as="span" className="chatbot-fab-badge">!</L>}
+        </L>
       )}
 
       {isOpen && (
-        <div className="chatbot-window">
-          <div className="chatbot-header">
-            <div className="chatbot-header-info">
-              <span className="chatbot-header-avatar">🤖</span>
-              <div>
-                <strong>SolarAgent Pro Assistant</strong>
-                <small>{mode === 'org_support' ? 'Mode A: Organization Support' : 'Mode B: Technical Assistant'}</small>
-              </div>
-            </div>
-            <button className="chatbot-close-btn" onClick={() => setIsOpen(false)} title="Close assistant">
-              ✕
-            </button>
-          </div>
+        <L as="div" className="chatbot-window" role="dialog" aria-label="SolarAgent assistant">
+          <L as="div" className="chatbot-header">
+            <L as="div" className="chatbot-header-info">
+              <L as="span" className="chatbot-header-avatar"><FiMessageSquare aria-hidden="true" /></L>
+              <L as="div">
+                <L as="strong">SolarAgent Pro Assistant</L>
+                <L as="small">{mode === 'org_support' ? 'Mode A: Organization Support' : 'Mode B: Technical Assistant'}</L>
+              </L>
+            </L>
+            <L as="button" className="chatbot-close-btn" onClick={() => setIsOpen(false)} title="Close assistant">
+              <FiX aria-hidden="true" />
+            </L>
+          </L>
 
-          <div className="chatbot-mode-tabs">
-            <button
+          <L as="div" className="chatbot-mode-tabs">
+            <L as="button"
               className={`chatbot-tab ${mode === 'technical_assistant' ? 'active' : ''}`}
               onClick={() => setMode('technical_assistant')}
             >
-              ⚡ Technical Assistant
-            </button>
-            <button
+              <FiZap aria-hidden="true" /> Technical assistant
+            </L>
+            <L as="button"
               className={`chatbot-tab ${mode === 'org_support' ? 'active' : ''}`}
               onClick={() => setMode('org_support')}
             >
-              🏢 Org Support & Orders
-            </button>
-          </div>
+              <FiPackage aria-hidden="true" /> Orders & support
+            </L>
+          </L>
 
-          <div className="chatbot-context-banner">
-            <span className="context-indicator">Context Active</span>
-            <span>
+          <L as="div" className="chatbot-context-banner">
+            <L as="span" className="context-indicator">Context Active</L>
+            <L as="span">
               {context?.projectType ? context.projectType.toUpperCase() : 'SOLAR'} ·{' '}
               {context?.systemType ? context.systemType.toUpperCase() : 'ON-GRID'}
               {context?.step ? ` · Step ${context.step}` : ''}
-            </span>
-          </div>
+            </L>
+          </L>
 
-          <div className="chatbot-messages">
+          <L as="div" className="chatbot-messages">
             {messages.map((m, idx) => (
-              <div key={idx} className={`chat-message ${m.sender}`}>
-                <div className="chat-bubble">
-                  <div className="chat-text" style={{ whiteSpace: 'pre-wrap' }}>
+              <L as="div" key={idx} className={`chat-message ${m.sender}`}>
+                <L as="div" className="chat-bubble">
+                  <L as="div" className="chat-text" style={{ whiteSpace: 'pre-wrap' }}>
                     {m.text}
-                  </div>
+                  </L>
                   {m.actionSuggestion && (
-                    <div className="chat-suggestion">
-                      <em>💡 {m.actionSuggestion}</em>
-                    </div>
+                    <L as="div" className="chat-suggestion">
+                      <L as="em">💡 {m.actionSuggestion}</L>
+                    </L>
                   )}
-                  <div className="chat-timestamp">{m.timestamp}</div>
-                </div>
-              </div>
+                  <L as="div" className="chat-timestamp">{m.timestamp}</L>
+                </L>
+              </L>
             ))}
             {loading && (
-              <div className="chat-message assistant">
-                <div className="chat-bubble loading-bubble">
-                  <span className="dot"></span>
-                  <span className="dot"></span>
-                  <span className="dot"></span>
-                </div>
-              </div>
+              <L as="div" className="chat-message assistant">
+                <L as="div" className="chat-bubble loading-bubble">
+                  <L as="span" className="dot"></L>
+                  <L as="span" className="dot"></L>
+                  <L as="span" className="dot"></L>
+                </L>
+              </L>
             )}
-            <div ref={messagesEndRef} />
-          </div>
+            <L as="div" ref={messagesEndRef} />
+          </L>
 
-          <div className="chatbot-chips">
+          <L as="div" className="chatbot-chips">
             {promptChips.map((chip, i) => (
-              <button key={i} className="chip-btn" onClick={() => handleSend(chip)} type="button">
+              <L as="button" key={i} className="chip-btn" onClick={() => handleSend(chip)} type="button">
                 {chip}
-              </button>
+              </L>
             ))}
-          </div>
+          </L>
 
-          <form
+          <L as="form"
             className="chatbot-input-form"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSend();
             }}
           >
-            <input
+            <L as="input"
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
@@ -238,12 +241,12 @@ export function ChatbotWidget({ context }: { context?: ChatbotContextProps }) {
                   : 'Ask about solar sizing, rooftop, loads...'
               }
             />
-            <button type="submit" disabled={loading || !inputMessage.trim()} className="primary-button chat-send-btn">
+            <L as="button" type="submit" disabled={loading || !inputMessage.trim()} className="primary-button chat-send-btn">
               Send
-            </button>
-          </form>
-        </div>
+            </L>
+          </L>
+        </L>
       )}
-    </div>
+    </L>
   );
 }

@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { technicianAssignments, technicians } from '../db/schema';
+import { refreshTechnicianAvailability } from '../services/technicianWorkflow';
 import { Router } from '../lib/router';
 import { asc, desc, eq, and, or } from 'drizzle-orm';
 import { z } from 'zod';
@@ -204,7 +206,7 @@ renewableRoutes.get('/products/:id', async (req, res) => {
       db.select().from(categories),
     ]);
 
-    const product = allProducts.find((p) => p.id === req.params.id);
+    const product = allProducts.find((p) => p.id === req.params.id && ['approved', 'preferred'].includes(p.status));
     if (!product) return res.status(404).json({ error: 'product_not_found' });
 
     const companyMap = new Map(allCompanies.map((c) => [c.id, c]));
@@ -214,7 +216,7 @@ renewableRoutes.get('/products/:id', async (req, res) => {
 
     // Also get related / alternative products from same category
     const related = allProducts
-      .filter((p) => p.id !== product.id && (p.category === product.category || p.categoryId === product.categoryId))
+      .filter((p) => ['approved', 'preferred'].includes(p.status) && p.id !== product.id && (p.category === product.category || (p.categoryId && p.categoryId === product.categoryId)))
       .slice(0, 4)
       .map((p) => formatProduct(p, companyMap, categoryMap));
 
@@ -483,7 +485,9 @@ renewableRoutes.get('/orders', requireAuth, async (req, res) => {
     const list = userId
       ? await db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.createdAt))
       : await db.select().from(orders).orderBy(desc(orders.createdAt));
-    return res.json({ orders: list });
+    const team = await db.select({ id: technicians.id, name: technicians.name, contactNumber: technicians.contactNumber, rating: technicians.rating }).from(technicians);
+    const teamMap = new Map(team.map(tech => [tech.id, tech]));
+    return res.json({ orders: list.map(order => ({ ...order, technician: order.technicianId ? teamMap.get(order.technicianId) || null : null })) });
   } catch {
     return res.status(503).json({ error: 'database_unavailable' });
   }
@@ -561,6 +565,9 @@ renewableRoutes.post('/orders/:id/cancel', requireAuth, async (req, res) => {
       cancelledBy: req.user!.id,
       updatedAt: new Date(),
     }).where(eq(orders.id, order.id)).returning();
+
+    if (order.technicianId) await refreshTechnicianAvailability(tx, order.technicianId);
+    await tx.update(technicianAssignments).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(technicianAssignments.orderId, order.id));
 
     // 2. Release Reserved Inventory Stock
     await releaseStockForOrder(order.id, tx);

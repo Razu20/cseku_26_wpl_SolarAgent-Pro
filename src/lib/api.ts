@@ -1,9 +1,10 @@
-const API_BASE = '/api/v1';
+const API_BASE = '/api';
 
 type ApiOptions = {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  signal?: AbortSignal;
 };
 
 export async function api<T>(path: string, options?: ApiOptions): Promise<T> {
@@ -12,7 +13,7 @@ export async function api<T>(path: string, options?: ApiOptions): Promise<T> {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
-      signal: AbortSignal.timeout(30_000),
+      signal: options?.signal ?? AbortSignal.timeout(30_000),
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',

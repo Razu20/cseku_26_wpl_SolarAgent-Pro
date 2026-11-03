@@ -1,9 +1,10 @@
 // @ts-nocheck
 import { Router } from '../lib/router';
 import { z } from 'zod';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, and } from 'drizzle-orm';
 import { db } from '../db/client';
 import { companies, supplierPurchaseOrders, inventoryItems, stockMovements, productCatalog, warehouses, notifications } from '../db/schema';
+import { findSupplierCompany, canShipPurchaseOrder } from '../lib/supplierAccess';
 import { requireAuth, requireRole, type AuthenticatedRequest } from './auth';
 
 export const supplierRoutes = new Router();
@@ -228,9 +229,7 @@ supplierRoutes.get('/supplier/dashboard', requireAuth, requireRole(['supplier'])
   try {
     const userEmail = req.user!.email;
     const allCompanies = await db.select().from(companies);
-    let matchedCompany = allCompanies.find(
-      (c) => c.contactInformation && c.contactInformation.includes(userEmail)
-    ) || allCompanies[0];
+    const matchedCompany = findSupplierCompany(allCompanies, userEmail);
 
     if (!matchedCompany) {
       return res.status(404).json({ error: 'supplier_profile_not_found' });
@@ -253,8 +252,8 @@ supplierRoutes.get('/supplier/dashboard', requireAuth, requireRole(['supplier'])
         pendingOrders,
         totalOrderValue,
         catalogProductsCount: prods.length,
-        leadTimeDays: matchedCompany.leadTimeDays || 7,
-        rating: Number(matchedCompany.rating || 4.85),
+        leadTimeDays: matchedCompany.leadTimeDays,
+        rating: matchedCompany.rating == null ? null : Number(matchedCompany.rating),
       },
       purchaseOrders: pos,
       products: prods,
@@ -267,3 +266,20 @@ supplierRoutes.get('/supplier/dashboard', requireAuth, requireRole(['supplier'])
 
 
 
+
+// A supplier may dispatch only its own approved order. Receipt stays with operations.
+supplierRoutes.patch('/supplier/purchase-orders/:id/ship', requireAuth, requireRole(['supplier']), async (req: AuthenticatedRequest, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: 'invalid_purchase_order_id' });
+  try {
+    const company = findSupplierCompany(await db.select().from(companies), req.user!.email);
+    if (!company) return res.status(404).json({ error: 'supplier_profile_not_found' });
+    return await db.transaction(async tx => {
+      const [order] = await tx.select().from(supplierPurchaseOrders).where(and(eq(supplierPurchaseOrders.id, id.data), eq(supplierPurchaseOrders.companyId, company.id))).for('update');
+      if (!order) return res.status(404).json({ error: 'purchase_order_not_found' });
+      if (!canShipPurchaseOrder(order.status)) return res.status(409).json({ error: 'Only approved purchase orders can be marked as shipped.' });
+      const [updated] = await tx.update(supplierPurchaseOrders).set({ status: 'shipped', updatedAt: new Date() }).where(eq(supplierPurchaseOrders.id, order.id)).returning();
+      return res.json({ purchaseOrder: updated });
+    });
+  } catch { return res.status(503).json({ error: 'supplier_service_unavailable' }); }
+});

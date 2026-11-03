@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { assignOrderTechnician, refreshTechnicianAvailability, TechnicianWorkflowError, terminalOrderStatuses } from '../services/technicianWorkflow';
 import { Router } from '../lib/router';
 import { z } from 'zod';
 import { asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
@@ -12,12 +13,15 @@ import {
   packages,
   productCatalog,
   projectRequests,
+  technicianAssignments,
   technicianPayments,
   technicians,
   technicianTypes,
   users,
   utilities,
 } from '../db/schema';
+import { createTechnicianSchema, updateTechnicianSchema, createSupplierSchema, createTechnicianAccount, updateTechnicianAccount, createSupplierAccount, ProfessionalAccountError } from '../services/professionalAccounts';
+import { findSupplierCompany } from '../lib/supplierAccess';
 import { hashPassword } from '../lib/password';
 import { requireAuth, requireRole } from './auth';
 import { releaseStockForOrder, deductStockForInstallation } from './inventory';
@@ -245,83 +249,32 @@ adminRoutes.patch('/admin/orders/:id', async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   const { status, technicianId, scheduledDate, paymentStatus, notes } = parsed.data;
   try {
-    return await db.transaction(async (tx) => {
-    const [current] = await tx.select({ status: orders.status, technicianId: orders.technicianId }).from(orders).where(eq(orders.id, req.params.id)).for('update');
-    if (!current) return res.status(404).json({ error: 'order_not_found' });
-    if (status && !canTransitionOrderStatus(current.status, status)) {
-      return res.status(409).json({ error: 'invalid_order_status_transition', from: current.status, to: status });
-    }
-    if (technicianId) await tx.select().from(technicians).where(eq(technicians.id, technicianId)).for('update');
-    if (
-      technicianId &&
-      technicianId !== current.technicianId &&
-      status !== 'completed' &&
-      status !== 'cancelled'
-    ) {
-      const [existingAssignment] = await db
-        .select({ id: orders.id })
-        .from(orders)
-        .where(sql`${orders.technicianId} = ${technicianId} AND ${orders.id} != ${req.params.id} AND ${orders.status} NOT IN ('completed', 'cancelled')`)
-        .limit(1);
-      if (existingAssignment) {
-        return res.status(409).json({ error: 'technician_not_available', message: 'This technician is already assigned to an active service.' });
+    return await db.transaction(async tx => {
+      const [current] = await tx.select().from(orders).where(eq(orders.id, req.params.id)).for('update');
+      if (!current) return res.status(404).json({ message: 'Project not found.' });
+      const assignmentChanged = technicianId !== undefined && (technicianId || null) !== current.technicianId;
+      if (terminalOrderStatuses.includes(current.status) && assignmentChanged) throw new TechnicianWorkflowError('Completed or cancelled projects cannot be reassigned.');
+      if (assignmentChanged && status && terminalOrderStatuses.includes(status)) throw new TechnicianWorkflowError('Complete or cancel the project before changing its assignment.');
+      let assignedOrder = current;
+      if (assignmentChanged || (scheduledDate !== undefined && current.technicianId && !terminalOrderStatuses.includes(current.status))) {
+        assignedOrder = (await assignOrderTechnician(tx, current, technicianId === undefined ? current.technicianId : technicianId || null, scheduledDate)).order;
       }
-    }
-    const [updated] = await db
-      .update(orders)
-      .set({
-        ...(status ? { status } : {}),
-        ...(technicianId !== undefined ? { technicianId: technicianId || null } : {}),
-        ...(scheduledDate !== undefined ? { scheduledDate } : {}),
-        ...(paymentStatus ? { paymentStatus } : {}),
-        ...(notes !== undefined ? { notes } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, req.params.id))
-      .returning();
-
-    if (!updated) return res.status(404).json({ error: 'order_not_found' });
-
-    if (technicianId !== undefined && technicianId !== current.technicianId) {
-      if (current.technicianId) {
-        const [oldTech] = await tx.select().from(technicians).where(eq(technicians.id, current.technicianId));
-        if (oldTech) {
-          await tx.update(technicians).set({
-            activeJobs: Math.max(0, (oldTech.activeJobs || 1) - 1),
-            availability: (oldTech.activeJobs || 1) > 1 ? 'busy' : 'available',
-            updatedAt: new Date(),
-          }).where(eq(technicians.id, oldTech.id));
+      const nextStatus = assignmentChanged ? assignedOrder.status : status || assignedOrder.status;
+      if (!assignmentChanged && !canTransitionOrderStatus(current.status, nextStatus)) throw new TechnicianWorkflowError('This project status change is not allowed.');
+      if (nextStatus === 'assigned' && !assignedOrder.technicianId) throw new TechnicianWorkflowError('Assign an available technician before marking this project assigned.');
+      const [updated] = await tx.update(orders).set({ status: nextStatus, ...(scheduledDate !== undefined ? { scheduledDate } : {}), ...(paymentStatus ? { paymentStatus } : {}), ...(notes !== undefined ? { notes } : {}), ...(terminalOrderStatuses.includes(nextStatus) ? { installationStatus: nextStatus } : {}), updatedAt: new Date() }).where(eq(orders.id, current.id)).returning();
+      if (nextStatus !== current.status && terminalOrderStatuses.includes(nextStatus)) {
+        await tx.update(technicianAssignments).set({ status: nextStatus, updatedAt: new Date() }).where(eq(technicianAssignments.orderId, current.id));
+        if (current.technicianId) {
+          if (nextStatus === 'completed') await tx.update(technicians).set({ completedJobs: sql`${technicians.completedJobs} + 1` }).where(eq(technicians.id, current.technicianId));
+          await refreshTechnicianAvailability(tx, current.technicianId);
         }
+        if (nextStatus === 'cancelled') await releaseStockForOrder(current.id, tx);
+        if (nextStatus === 'completed') await deductStockForInstallation(current.id, tx);
       }
-      if (technicianId) {
-        const [newTech] = await tx.select().from(technicians).where(eq(technicians.id, technicianId));
-        if (newTech) {
-          await tx.update(technicians).set({
-            activeJobs: (newTech.activeJobs || 0) + 1,
-            availability: 'busy',
-            updatedAt: new Date(),
-          }).where(eq(technicians.id, newTech.id));
-        }
-      }
-    } else if (status !== current.status && (status === 'completed' || status === 'cancelled') && current.technicianId) {
-      const [tech] = await tx.select().from(technicians).where(eq(technicians.id, current.technicianId));
-      if (tech) {
-        await tx.update(technicians).set({
-          activeJobs: Math.max(0, (tech.activeJobs || 1) - 1),
-          ...(status === 'completed' ? { completedJobs: (tech.completedJobs || 0) + 1 } : {}),
-          availability: (tech.activeJobs || 1) > 1 ? 'busy' : 'available',
-          updatedAt: new Date(),
-        }).where(eq(technicians.id, tech.id));
-      }
-    }
-
-    if (status !== current.status && status === 'cancelled') await releaseStockForOrder(updated.id, tx);
-    if (status !== current.status && status === 'completed') await deductStockForInstallation(updated.id, tx);
-    return res.json({ order: updated });
+      return res.json({ order: updated });
     });
-  } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
-  }
+  } catch (error) { return res.status(error instanceof TechnicianWorkflowError ? error.status : 503).json({ message: error instanceof TechnicianWorkflowError ? error.message : 'Unable to update this project.' }); }
 });
 
 const adminCreateOrderSchema = z.object({
@@ -350,17 +303,8 @@ adminRoutes.post('/admin/orders', async (req, res) => {
 
   const orderNumber = `ORD-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`;
   try {
-    if (parsed.data.technicianId) {
-      const [existingAssignment] = await db
-        .select({ id: orders.id })
-        .from(orders)
-        .where(sql`${orders.technicianId} = ${parsed.data.technicianId} AND ${orders.status} NOT IN ('completed', 'cancelled')`)
-        .limit(1);
-      if (existingAssignment) {
-        return res.status(409).json({ error: 'technician_not_available', message: 'This technician is already assigned to an active service.' });
-      }
-    }
-    const [newOrder] = await db.insert(orders).values({
+    return await db.transaction(async tx => {
+    const [newOrder] = await tx.insert(orders).values({
       orderNumber,
       customerName: parsed.data.customerName,
       contactNumber: parsed.data.contactNumber,
@@ -375,7 +319,7 @@ adminRoutes.post('/admin/orders', async (req, res) => {
       totalAmount: String(parsed.data.totalAmount),
       paymentMethod: parsed.data.paymentMethod,
       paymentStatus: parsed.data.paymentStatus,
-      technicianId: parsed.data.technicianId || null,
+      technicianId: null,
       notes: parsed.data.notes,
       configuration: {
         system: parsed.data.systemType,
@@ -395,38 +339,30 @@ adminRoutes.post('/admin/orders', async (req, res) => {
       },
     }).returning();
 
-    return res.status(201).json({ order: newOrder });
+    const order = parsed.data.technicianId ? (await assignOrderTechnician(tx, newOrder, parsed.data.technicianId)).order : newOrder;
+    if (order.status === 'assigned' && !order.technicianId) throw new TechnicianWorkflowError('Assign a technician to mark this project assigned.');
+    return res.status(201).json({ order });
+    });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return res.status(error instanceof TechnicianWorkflowError ? error.status : 503).json({ message: error instanceof TechnicianWorkflowError ? error.message : 'Unable to create this project.' });
   }
 });
 
 adminRoutes.delete('/admin/orders/:id', async (req, res) => {
   try {
-    const [deleted] = await db.delete(orders).where(eq(orders.id, req.params.id)).returning();
-    return deleted ? res.status(204).send() : res.status(404).json({ error: 'order_not_found' });
-  } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
-  }
+    return await db.transaction(async tx => {
+      const [order] = await tx.select().from(orders).where(eq(orders.id, req.params.id)).for('update');
+      if (!order) return res.status(404).json({ message: 'Project not found.' });
+      if (order.technicianId) return res.status(409).json({ message: 'Assigned projects must retain their work history. Cancel the project to release its technician.' });
+      await tx.delete(orders).where(eq(orders.id, order.id));
+      return res.status(204).send();
+    });
+  } catch { return res.status(503).json({ message: 'Unable to delete this project.' }); }
 });
 
 // ==========================================
 // 3. TECHNICIAN MANAGEMENT (Section 29)
 // ==========================================
-const technicianSchema = z.object({
-  name: z.string().min(2),
-  contactNumber: z.string().min(7),
-  email: z.string().email(),
-  address: z.string().optional(),
-  technicianTypeId: z.string().uuid().optional(),
-  skills: z.array(z.string()).default([]),
-  experienceYears: z.number().int().nonnegative().default(1),
-  availability: z.enum(['available', 'busy', 'on_leave']).default('available'),
-  serviceArea: z.string().min(2).default('Dhaka'),
-  paymentInfo: z.record(z.any()).optional(),
-  active: z.boolean().default(true),
-});
-
 adminRoutes.get('/admin/technicians', async (_req, res) => {
   try {
     const list = await db.select().from(technicians).orderBy(asc(technicians.name));
@@ -434,7 +370,7 @@ adminRoutes.get('/admin/technicians', async (_req, res) => {
     const activeAssignments = await db
       .select({ technicianId: orders.technicianId })
       .from(orders)
-      .where(sql`${orders.technicianId} IS NOT NULL AND ${orders.status} NOT IN ('completed', 'cancelled')`);
+      .where(sql`${orders.technicianId} IS NOT NULL AND ${orders.status} NOT IN ('completed', 'cancelled', 'refunded')`);
     const activeJobCounts = new Map<string, number>();
     for (const assignment of activeAssignments) {
       if (assignment.technicianId) {
@@ -462,38 +398,44 @@ adminRoutes.get('/admin/technicians', async (_req, res) => {
   }
 });
 
-adminRoutes.post('/admin/technicians', async (req, res) => {
-  const parsed = technicianSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+function professionalAccountError(error: unknown, res: any) {
+  if (error instanceof ProfessionalAccountError) return res.status(error.status).json({ message: error.message });
+  const code = (error as any)?.code || (error as any)?.cause?.code;
+  if (code === '23505') return res.status(409).json({ message: 'An account already uses this email. Use a different email.' });
+  return res.status(503).json({ message: 'The account could not be saved. Please try again.' });
+}
 
-  try {
-    const [tech] = await db.insert(technicians).values(parsed.data).returning();
-    return res.status(201).json({ technician: tech });
-  } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
-  }
+adminRoutes.post('/admin/technicians', async (req, res) => {
+  const parsed = createTechnicianSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  try { return res.status(201).json(await createTechnicianAccount(parsed.data)); }
+  catch (error) { return professionalAccountError(error, res); }
 });
 
 adminRoutes.patch('/admin/technicians/:id', async (req, res) => {
-  const parsed = technicianSchema.partial().safeParse(req.body);
+  const parsed = updateTechnicianSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
-  try {
-    const [tech] = await db.update(technicians).set({ ...parsed.data, updatedAt: new Date() }).where(eq(technicians.id, req.params.id)).returning();
-    return tech ? res.json({ technician: tech }) : res.status(404).json({ error: 'technician_not_found' });
-  } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
-  }
+  try { return res.json(await updateTechnicianAccount(req.params.id, parsed.data)); }
+  catch (error) { return professionalAccountError(error, res); }
 });
 
 adminRoutes.delete('/admin/technicians/:id', async (req, res) => {
+  try { return res.json(await updateTechnicianAccount(req.params.id, { active: false })); }
+  catch (error) { return professionalAccountError(error, res); }
+});
+
+adminRoutes.get('/admin/suppliers', async (_req, res) => {
   try {
-    // Soft deactivate
-    const [tech] = await db.update(technicians).set({ active: false, updatedAt: new Date() }).where(eq(technicians.id, req.params.id)).returning();
-    return tech ? res.json({ technician: tech }) : res.status(404).json({ error: 'technician_not_found' });
-  } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
-  }
+    const [accounts, companyList] = await Promise.all([db.select().from(users).where(eq(users.role, 'supplier')), db.select().from(companies).orderBy(asc(companies.name))]);
+    return res.json({ suppliers: accounts.map(account => ({ id: account.id, fullName: account.fullName, email: account.email, contactNumber: account.contactNumber, isActive: account.isActive, company: findSupplierCompany(companyList, account.email) || null })) });
+  } catch { return res.status(503).json({ message: 'Supplier accounts could not be loaded.' }); }
+});
+
+adminRoutes.post('/admin/suppliers', async (req, res) => {
+  const parsed = createSupplierSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  try { return res.status(201).json(await createSupplierAccount(parsed.data)); }
+  catch (error) { return professionalAccountError(error, res); }
 });
 
 adminRoutes.get('/admin/technicians/:id/orders', async (req, res) => {

@@ -1,3 +1,6 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
+import { SiteImage } from './SiteImage';
 import { useState } from 'react';
 import { addToProjectCart } from '../lib/projectCart';
 import { addToComparison } from '../lib/comparisonStore';
@@ -61,196 +64,196 @@ export function ProductDetailsModal({
   }
 
   return (
-    <div className="product-modal-backdrop" onClick={onClose}>
-      <div className="product-modal-container" onClick={(e) => e.stopPropagation()}>
-        <button className="product-modal-close" onClick={onClose} aria-label="Close modal">
+    <L as="div" className="product-modal-backdrop" onClick={onClose}>
+      <L as="div" className="product-modal-container" onClick={(e) => e.stopPropagation()}>
+        <L as="button" className="product-modal-close" onClick={onClose} aria-label="Close modal">
           ✕
-        </button>
+        </L>
 
-        <div className="product-modal-grid">
+        <L as="div" className="product-modal-grid">
           {/* Left Column: Visuals & Gallery */}
-          <div className="modal-gallery-column">
-            <div className="main-image-viewport">
-              <img
+          <L as="div" className="modal-gallery-column">
+            <L as="div" className="main-image-viewport">
+              <SiteImage
                 src={selectedImage || product.image || 'https://images.unsplash.com/photo-1509391365360-2e959784a276?w=800&auto=format&fit=crop&q=80'}
                 alt={product.name}
               />
-              {product.featured && <span className="modal-featured-badge">★ Featured</span>}
-            </div>
+              {product.featured && <L as="span" className="modal-featured-badge">★ Featured</L>}
+            </L>
 
             {uniqueGallery.length > 1 && (
-              <div className="gallery-thumbnail-strip">
+              <L as="div" className="gallery-thumbnail-strip">
                 {uniqueGallery.map((img, i) => (
-                  <button
+                  <L as="button"
                     key={i}
                     type="button"
                     className={`thumb-btn ${selectedImage === img ? 'active' : ''}`}
                     onClick={() => setSelectedImage(img)}
                   >
-                    <img src={img} alt={`Thumbnail ${i + 1}`} />
-                  </button>
+                    <SiteImage src={img} alt={`Thumbnail ${i + 1}`} />
+                  </L>
                 ))}
-              </div>
+              </L>
             )}
 
-            <div className="modal-trust-box">
-              <div className="trust-item">
-                <span className="trust-icon">🛡️</span>
-                <div>
-                  <strong>Warranty Coverage</strong>
-                  <p>{product.warranty || 'Manufacturer guaranteed 5-25 years performance'}</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <span className="trust-icon">⚙️</span>
-                <div>
-                  <strong>Pre-commission Tested</strong>
-                  <p>Certified for grid interconnection & SREDA compliance</p>
-                </div>
-              </div>
-            </div>
-          </div>
+            <L as="div" className="modal-trust-box">
+              <L as="div" className="trust-item">
+                <L as="span" className="trust-icon">🛡️</L>
+                <L as="div">
+                  <L as="strong">Warranty Coverage</L>
+                  <L as="p">{product.warranty || 'Manufacturer guaranteed 5-25 years performance'}</L>
+                </L>
+              </L>
+              <L as="div" className="trust-item">
+                <L as="span" className="trust-icon">⚙️</L>
+                <L as="div">
+                  <L as="strong">Pre-commission Tested</L>
+                  <L as="p">Certified for grid interconnection & SREDA compliance</L>
+                </L>
+              </L>
+            </L>
+          </L>
 
           {/* Right Column: Information, Specs & Actions */}
-          <div className="modal-info-column">
-            <div className="modal-meta-top">
-              <span className="modal-category-tag">{product.category}</span>
-              <span className="modal-sku-tag">SKU: {product.sku || 'SA-PRO-01'}</span>
-            </div>
+          <L as="div" className="modal-info-column">
+            <L as="div" className="modal-meta-top">
+              <L as="span" className="modal-category-tag">{product.category}</L>
+              <L as="span" className="modal-sku-tag">SKU: {product.sku || 'SA-PRO-01'}</L>
+            </L>
 
-            <h1 className="modal-product-title">{product.name}</h1>
+            <L as="h1" className="modal-product-title">{product.name}</L>
 
-            <div className="modal-brand-model-row">
-              <div className="company-badge-pill">
-                <span className="label">Brand:</span>
-                <strong>{displayCompany}</strong>
-              </div>
+            <L as="div" className="modal-brand-model-row">
+              <L as="div" className="company-badge-pill">
+                <L as="span" className="label">Brand:</L>
+                <L as="strong">{displayCompany}</L>
+              </L>
               {product.model && (
-                <div className="model-badge-pill">
-                  <span className="label">Model:</span>
-                  <strong>{product.model}</strong>
-                </div>
+                <L as="div" className="model-badge-pill">
+                  <L as="span" className="label">Model:</L>
+                  <L as="strong">{product.model}</L>
+                </L>
               )}
-            </div>
+            </L>
 
             {/* Pricing block */}
-            <div className="modal-pricing-block">
-              <div className="price-digits">
+            <L as="div" className="modal-pricing-block">
+              <L as="div" className="price-digits">
                 {discountPrice ? (
                   <>
-                    <span className="main-price">৳{discountPrice.toLocaleString()}</span>
-                    <span className="struck-price">৳{price.toLocaleString()}</span>
-                    <span className="discount-tag">Save ৳{(price - discountPrice).toLocaleString()}</span>
+                    <L as="span" className="main-price">৳{discountPrice.toLocaleString()}</L>
+                    <L as="span" className="struck-price">৳{price.toLocaleString()}</L>
+                    <L as="span" className="discount-tag">Save ৳{(price - discountPrice).toLocaleString()}</L>
                   </>
                 ) : (
-                  <span className="main-price">৳{price.toLocaleString()}</span>
+                  <L as="span" className="main-price">৳{price.toLocaleString()}</L>
                 )}
-                <span className="unit-text">/{product.unit || 'unit'} (BDT)</span>
-              </div>
+                <L as="span" className="unit-text">/{product.unit || 'unit'} (BDT)</L>
+              </L>
 
-              <div className="stock-status-wrapper">
+              <L as="div" className="stock-status-wrapper">
                 {isOutOfStock ? (
-                  <span className="status-badge out-of-stock">✕ Out of Stock</span>
+                  <L as="span" className="status-badge out-of-stock">✕ Out of Stock</L>
                 ) : isPreOrder ? (
-                  <span className="status-badge pre-order">⏳ Available for Pre-order</span>
+                  <L as="span" className="status-badge pre-order">⏳ Available for Pre-order</L>
                 ) : (
-                  <span className="status-badge in-stock">
+                  <L as="span" className="status-badge in-stock">
                     ✓ Available (In Stock: {product.stock ?? 'Available'})
-                  </span>
+                  </L>
                 )}
-              </div>
-            </div>
+              </L>
+            </L>
 
             {/* Capacity highlight */}
             {product.capacity && (
-              <div className="modal-capacity-callout">
-                <span className="capacity-label">Rated Capacity / Power:</span>
-                <strong className="capacity-value">
+              <L as="div" className="modal-capacity-callout">
+                <L as="span" className="capacity-label">Rated Capacity / Power:</L>
+                <L as="strong" className="capacity-value">
                   {product.capacity} {product.capacityUnit || 'W'}
-                </strong>
+                </L>
                 {product.efficiency && (
-                  <span className="efficiency-pill">Efficiency: {product.efficiency}%</span>
+                  <L as="span" className="efficiency-pill">Efficiency: {product.efficiency}%</L>
                 )}
-              </div>
+              </L>
             )}
 
             {/* Description */}
             {product.description && (
-              <div className="modal-section-desc">
-                <h4>Description & Overview</h4>
-                <p>{product.description}</p>
-              </div>
+              <L as="div" className="modal-section-desc">
+                <L as="h4">Description & Overview</L>
+                <L as="p">{product.description}</L>
+              </L>
             )}
 
             {/* Technical Specifications */}
-            <div className="modal-section-specs">
-              <h4>Technical Specifications</h4>
-              <div className="specs-table-grid">
+            <L as="div" className="modal-section-specs">
+              <L as="h4">Technical Specifications</L>
+              <L as="div" className="specs-table-grid">
                 {product.dimensions && (
-                  <div className="spec-row">
-                    <span className="spec-name">Dimensions</span>
-                    <span className="spec-val">{product.dimensions}</span>
-                  </div>
+                  <L as="div" className="spec-row">
+                    <L as="span" className="spec-name">Dimensions</L>
+                    <L as="span" className="spec-val">{product.dimensions}</L>
+                  </L>
                 )}
                 {product.efficiency && (
-                  <div className="spec-row">
-                    <span className="spec-name">Efficiency</span>
-                    <span className="spec-val">{product.efficiency}%</span>
-                  </div>
+                  <L as="div" className="spec-row">
+                    <L as="span" className="spec-name">Efficiency</L>
+                    <L as="span" className="spec-val">{product.efficiency}%</L>
+                  </L>
                 )}
                 {Object.entries(specs).map(([key, val]) => (
-                  <div key={key} className="spec-row">
-                    <span className="spec-name">{key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase())}</span>
-                    <span className="spec-val">{String(val)}</span>
-                  </div>
+                  <L as="div" key={key} className="spec-row">
+                    <L as="span" className="spec-name">{key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase())}</L>
+                    <L as="span" className="spec-val">{String(val)}</L>
+                  </L>
                 ))}
-              </div>
-            </div>
+              </L>
+            </L>
 
             {/* Add to Project & Quantity */}
-            <div className="modal-action-bar">
-              <div className="qty-picker">
-                <button
+            <L as="div" className="modal-action-bar">
+              <L as="div" className="qty-picker">
+                <L as="button"
                   type="button"
                   className="qty-btn"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   disabled={quantity <= 1}
                 >
                   -
-                </button>
-                <span className="qty-value">{quantity}</span>
-                <button
+                </L>
+                <L as="span" className="qty-value">{quantity}</L>
+                <L as="button"
                   type="button"
                   className="qty-btn"
                   onClick={() => setQuantity((q) => q + 1)}
                 >
                   +
-                </button>
-              </div>
+                </L>
+              </L>
 
-              <button
+              <L as="button"
                 type="button"
                 className={`modal-add-btn ${addedNotice ? 'added' : ''}`}
                 disabled={isOutOfStock}
                 onClick={handleAdd}
               >
                 {addedNotice ? '✓ Added to Project!' : isOutOfStock ? 'Currently Unavailable' : `+ Add ${quantity > 1 ? `${quantity} Items ` : ''}to Project`}
-              </button>
+              </L>
 
-              <button
+              <L as="button"
                 type="button"
                 className="modal-compare-btn"
                 onClick={handleCompare}
                 title="Add to Comparison"
               >
                 ⚖ Compare
-              </button>
-            </div>
+              </L>
+            </L>
 
-            {compareNotice && <div className="modal-alert-notice">{compareNotice}</div>}
-          </div>
-        </div>
-      </div>
-    </div>
+            {compareNotice && <L as="div" className="modal-alert-notice">{compareNotice}</L>}
+          </L>
+        </L>
+      </L>
+    </L>
   );
 }

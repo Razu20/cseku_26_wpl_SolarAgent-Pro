@@ -1,304 +1,102 @@
+
+import { LocaleElement as L } from '../i18n/LocaleProvider';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { LocaleLink as Link } from '../i18n/LocaleProvider';
+import { FiArrowRight, FiChevronRight, FiColumns, FiMinus, FiPlus, FiShield, FiCheck } from 'react-icons/fi';
+import { SiteImage } from '../components/SiteImage';
+import { ProductComparisonModal } from '../components/ProductComparisonModal';
 import { api } from '../lib/api';
 import { addToProjectCart } from '../lib/projectCart';
 import { addToComparison } from '../lib/comparisonStore';
-import { ProductCard } from '../components/ProductCard';
+
+function readableKey(key: string) {
+  return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, value => value.toUpperCase());
+}
+function readableValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(readableValue).join(', ');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object' && value !== null) return Object.entries(value).map(([key, item]) => `${readableKey(key)}: ${readableValue(item)}`).join(' · ');
+  return String(value ?? '');
+}
+const formatPrice = (value: unknown) => `৳${Number(value || 0).toLocaleString('en-BD')}`;
 
 export function ProductDetailsPage({ id }: { id: string }) {
-  const router = useRouter();
   const [product, setProduct] = useState<any | null>(null);
   const [related, setRelated] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<string>('');
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [selectedImage, setSelectedImage] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [addedNotice, setAddedNotice] = useState(false);
-  const [compareNotice, setCompareNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [comparison, setComparison] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    api<{ product: any; related: any[] }>(`/products/${id}`)
-      .then((data) => {
-        setProduct(data.product);
-        setRelated(data.related || []);
-        setSelectedImage(data.product.image || '');
-      })
-      .catch((err) => {
-        setError(err.message || 'Product not found');
-      })
-      .finally(() => setLoading(false));
-  }, [id]);
+    let active = true;
+    setLoading(true); setError(''); setProduct(null); setRelated([]); setQuantity(1); setNotice(''); setComparison(false);
+    api<{ product: any; related: any[] }>(`/products/${encodeURIComponent(id)}`)
+      .then(data => { if (active) { setProduct(data.product); setRelated(data.related || []); setSelectedImage(data.product?.image || ''); } })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Please try again.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, attempt]);
 
-  if (loading) {
-    return (
-      <main className="product-details-page loading-state">
-        <div className="spinner-large" />
-        <p>Loading renewable equipment specifications...</p>
-      </main>
-    );
+  if (loading) return <L as="section" className="public-container product-detail-state" role="status"><L as="span" className="public-eyebrow">Equipment details</L><L as="p">Loading equipment…</L></L>;
+  if (error || !product) return <L as="section" className="public-container product-detail-state"><L as="h1">Unable to load this equipment.</L><L as="p" role="alert">{error || 'This product is currently unavailable.'}</L><L as="div" className="product-state-actions"><L as="button" type="button" className="public-button" onClick={() => setAttempt(attempt + 1)}>Try again</L><Link href="/equipments" className="public-text-link">Back to equipment</Link></L></L>;
+
+  const images = Array.from(new Set<string>([product.image, ...(Array.isArray(product.galleryImages) ? product.galleryImages : []), ...(Array.isArray(product.gallery_images) ? product.gallery_images : [])].filter((image): image is string => typeof image === 'string' && Boolean(image.trim()))));
+  const regularPrice = Number(product.price ?? product.regularPrice ?? 0);
+  const discount = Number(product.discountPrice ?? product.discount_price);
+  const discountPrice = Number.isFinite(discount) && discount > 0 && discount < regularPrice ? discount : null;
+  const price = discountPrice ?? regularPrice;
+  const preOrder = product.availability === 'pre_order';
+  const stock = product.stock != null && Number.isFinite(Number(product.stock)) ? Number(product.stock) : null;
+  const unavailable = product.availability === 'out_of_stock' || (!preOrder && stock !== null && stock <= 0);
+  const maxQuantity = !preOrder && stock !== null && stock > 0 ? Math.floor(stock) : null;
+  const stockLabel = unavailable ? 'Out of stock' : preOrder ? 'Available to pre-order' : stock !== null ? `${stock} in stock` : product.availability === 'in_stock' ? 'In stock' : 'Check availability';
+  const brand = product.company_name || product.company?.name || product.brand;
+  const capacity = product.capacity ?? product.wattage;
+  const capacityUnit = product.capacityUnit || product.capacity_unit || 'W';
+  let extraSpecs: Record<string, unknown> = {};
+  if (product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)) extraSpecs = product.specifications;
+  else if (typeof product.specifications === 'string') {
+    try { const parsed = JSON.parse(product.specifications); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) extraSpecs = parsed; } catch { extraSpecs = { Details: product.specifications }; }
+  }
+  const specificationEntries: [string, unknown][] = [['Model', product.model], ['Rated capacity', capacity != null ? `${capacity} ${capacityUnit}` : null], ['Efficiency', product.efficiency != null ? `${product.efficiency}%` : null], ['Dimensions', product.dimensions], ['SKU', product.sku], ...Object.entries(extraSpecs).map(([key, value]) => [readableKey(key), value] as [string, unknown])];
+  const seen = new Set<string>();
+  const specifications = specificationEntries.filter(([label, value]) => {
+    if (value == null || value === '') return false;
+    const key = label.toLowerCase().replace(/\s/g, '');
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+
+  function add() {
+    if (unavailable) return;
+    addToProjectCart({ ...product, price: regularPrice, discountPrice }, quantity);
+    setNotice(`${quantity} ${quantity === 1 ? 'item' : 'items'} added to your project.`);
+  }
+  function compare() {
+    const result = addToComparison({ ...product, price: regularPrice, discountPrice });
+    setNotice(result.added ? 'Added to equipment comparison.' : result.reason || 'Already in comparison.');
+    setComparison(true);
   }
 
-  if (error || !product) {
-    return (
-      <main className="product-details-page error-state">
-        <h2>Equipment Not Found</h2>
-        <p>{error || 'The requested product could not be found in our database.'}</p>
-        <Link href="/" className="primary-button">
-          Return to Marketplace
-        </Link>
-      </main>
-    );
-  }
-
-  const gallery: string[] = [
-    product.image,
-    ...(Array.isArray(product.galleryImages) ? product.galleryImages : []),
-    ...(Array.isArray(product.gallery_images) ? product.gallery_images : []),
-  ].filter(Boolean);
-  const uniqueGallery = Array.from(new Set(gallery));
-
-  const price = Number(product.price || product.regularPrice || 0);
-  const discountPrice = product.discountPrice || product.discount_price ? Number(product.discountPrice || product.discount_price) : null;
-  const isOutOfStock = (product.stock !== undefined && product.stock <= 0) || product.availability === 'out_of_stock';
-  const isPreOrder = product.availability === 'pre_order';
-  const displayCompany = product.company_name || product.brand || 'Certified Partner';
-  const specs = typeof product.specifications === 'object' && product.specifications !== null ? product.specifications : {};
-
-  function handleAdd() {
-    if (isOutOfStock) return;
-    addToProjectCart(product, quantity);
-    setAddedNotice(true);
-    setTimeout(() => setAddedNotice(false), 2000);
-  }
-
-  function handleCompare() {
-    const res = addToComparison(product);
-    if (res.added) {
-      setCompareNotice('Added to equipment comparison table!');
-    } else {
-      setCompareNotice(res.reason || 'Already in comparison');
-    }
-    setTimeout(() => setCompareNotice(null), 2500);
-  }
-
-  return (
-    <main className="product-details-page">
-      {/* Breadcrumb navigation */}
-      <div className="marketplace-breadcrumbs">
-        <Link href="/">Home Marketplace</Link>
-        <span>›</span>
-        <span>{product.category}</span>
-        <span>›</span>
-        <strong>{product.name}</strong>
-      </div>
-
-      <section className="product-detail-hero-card">
-        <div className="product-modal-grid">
-          {/* Gallery View */}
-          <div className="modal-gallery-column">
-            <div className="main-image-viewport">
-              <img
-                src={selectedImage || product.image || 'https://images.unsplash.com/photo-1509391365360-2e959784a276?w=800&auto=format&fit=crop&q=80'}
-                alt={product.name}
-              />
-              {product.featured && <span className="modal-featured-badge">★ Featured</span>}
-            </div>
-
-            {uniqueGallery.length > 1 && (
-              <div className="gallery-thumbnail-strip">
-                {uniqueGallery.map((img, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`thumb-btn ${selectedImage === img ? 'active' : ''}`}
-                    onClick={() => setSelectedImage(img)}
-                  >
-                    <img src={img} alt={`Thumbnail ${i + 1}`} />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="modal-trust-box">
-              <div className="trust-item">
-                <span className="trust-icon">🛡️</span>
-                <div>
-                  <strong>Warranty Coverage</strong>
-                  <p>{product.warranty || '5-25 Years certified linear degradation warranty'}</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <span className="trust-icon">⚡</span>
-                <div>
-                  <strong>System Integration</strong>
-                  <p>Certified for on-grid net metering (NEM) & off-grid hybrid setups</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Details & Specs */}
-          <div className="modal-info-column">
-            <div className="modal-meta-top">
-              <span className="modal-category-tag">{product.category}</span>
-              <span className="modal-sku-tag">SKU: {product.sku || 'SA-PRO-01'}</span>
-            </div>
-
-            <h1 className="modal-product-title">{product.name}</h1>
-
-            <div className="modal-brand-model-row">
-              <div className="company-badge-pill">
-                <span className="label">Brand/Company:</span>
-                <strong>{displayCompany}</strong>
-              </div>
-              {product.model && (
-                <div className="model-badge-pill">
-                  <span className="label">Model:</span>
-                  <strong>{product.model}</strong>
-                </div>
-              )}
-            </div>
-
-            {/* Pricing */}
-            <div className="modal-pricing-block">
-              <div className="price-digits">
-                {discountPrice ? (
-                  <>
-                    <span className="main-price">৳{discountPrice.toLocaleString()}</span>
-                    <span className="struck-price">৳{price.toLocaleString()}</span>
-                    <span className="discount-tag">Save ৳{(price - discountPrice).toLocaleString()}</span>
-                  </>
-                ) : (
-                  <span className="main-price">৳{price.toLocaleString()}</span>
-                )}
-                <span className="unit-text">/{product.unit || 'unit'}</span>
-              </div>
-
-              <div className="stock-status-wrapper">
-                {isOutOfStock ? (
-                  <span className="status-badge out-of-stock">✕ Out of Stock</span>
-                ) : isPreOrder ? (
-                  <span className="status-badge pre-order">⏳ Pre-order Available</span>
-                ) : (
-                  <span className="status-badge in-stock">✓ Available ({product.stock ?? 100} in stock)</span>
-                )}
-              </div>
-            </div>
-
-            {/* Capacity */}
-            {product.capacity && (
-              <div className="modal-capacity-callout">
-                <span className="capacity-label">Rated Capacity:</span>
-                <strong className="capacity-value">
-                  {product.capacity} {product.capacityUnit || 'W'}
-                </strong>
-                {product.efficiency && (
-                  <span className="efficiency-pill">Efficiency: {product.efficiency}%</span>
-                )}
-              </div>
-            )}
-
-            {/* Description */}
-            {product.description && (
-              <div className="modal-section-desc">
-                <h4>Equipment Overview & Description</h4>
-                <p>{product.description}</p>
-              </div>
-            )}
-
-            {/* Technical Specifications */}
-            <div className="modal-section-specs">
-              <h4>Technical Specifications</h4>
-              <div className="specs-table-grid">
-                {product.dimensions && (
-                  <div className="spec-row">
-                    <span className="spec-name">Dimensions</span>
-                    <span className="spec-val">{product.dimensions}</span>
-                  </div>
-                )}
-                {product.efficiency && (
-                  <div className="spec-row">
-                    <span className="spec-name">Efficiency</span>
-                    <span className="spec-val">{product.efficiency}%</span>
-                  </div>
-                )}
-                {Object.entries(specs).map(([key, val]) => (
-                  <div key={key} className="spec-row">
-                    <span className="spec-name">{key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase())}</span>
-                    <span className="spec-val">{String(val)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="modal-action-bar">
-              <div className="qty-picker">
-                <button
-                  type="button"
-                  className="qty-btn"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                >
-                  -
-                </button>
-                <span className="qty-value">{quantity}</span>
-                <button
-                  type="button"
-                  className="qty-btn"
-                  onClick={() => setQuantity((q) => q + 1)}
-                >
-                  +
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className={`modal-add-btn ${addedNotice ? 'added' : ''}`}
-                disabled={isOutOfStock}
-                onClick={handleAdd}
-              >
-                {addedNotice ? '✓ Added to Your Project!' : isOutOfStock ? 'Unavailable' : `+ Add ${quantity > 1 ? `${quantity} Items ` : ''}to Project`}
-              </button>
-
-              <button
-                type="button"
-                className="modal-compare-btn"
-                onClick={handleCompare}
-              >
-                ⚖ Compare Equipment
-              </button>
-            </div>
-
-            {compareNotice && <div className="modal-alert-notice">{compareNotice}</div>}
-          </div>
-        </div>
-      </section>
-
-      {/* Related Products */}
-      {related.length > 0 && (
-        <section className="related-equipment-section">
-          <div className="section-heading-row">
-            <div>
-              <span className="eyebrow">Alternative Options</span>
-              <h2>Compare Similar {product.category}s</h2>
-            </div>
-          </div>
-          <div className="product-marketplace-grid">
-            {related.map((item) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                onViewDetails={(p) => router.push(`/products/${p.id}`)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-    </main>
-  );
+  return <L as="article" className="public-container product-page">
+    <L as="nav" className="product-breadcrumbs" aria-label="Breadcrumb"><Link href="/equipments">Equipment</Link><FiChevronRight aria-hidden="true" /><Link href={`/equipments?category=${encodeURIComponent(product.category || '')}`}>{product.category || 'Catalog'}</Link><FiChevronRight aria-hidden="true" /><L as="span" aria-current="page">{product.name}</L></L>
+    <L as="section" className="product-overview-layout" aria-labelledby="product-title">
+      <L as="div" className="product-gallery"><L as="div" className="product-main-image"><SiteImage src={selectedImage || images[0]} alt={product.name} width={640} height={480} fetchPriority="high" /></L>{images.length > 1 && <L as="div" className="product-thumbnails" role="group" aria-label="Product images">{images.map((image, i) => <L as="button" key={image} type="button" onClick={() => setSelectedImage(image)} aria-label={`View product image ${i + 1}`} aria-pressed={(selectedImage || images[0]) === image}><SiteImage src={image} alt="" width={52} height={52} /></L>)}</L>}</L>
+      <L as="div" className="product-summary"><L as="span" className="public-eyebrow">{product.category}</L><L as="h1" id="product-title">{product.name}</L><L as="p" className="product-identifiers">{[brand, product.model].filter(Boolean).join(' · ')}</L>
+        <L as="div" className="product-price-line"><L as="div"><L as="strong">{formatPrice(price)}</L>{discountPrice !== null && <L as="del">{formatPrice(regularPrice)}</L>}<L as="span"> / {product.unit || 'unit'}</L></L><L as="span" className={`product-availability${unavailable ? ' is-unavailable' : ''}`}>{!unavailable && <FiCheck aria-hidden="true" />}{stockLabel}</L></L>
+        {(capacity != null || product.efficiency != null) && <L as="dl" className="product-key-facts">{capacity != null && <L as="div"><L as="dt">Rated capacity</L><L as="dd">{capacity} {capacityUnit}</L></L>}{product.efficiency != null && <L as="div"><L as="dt">Efficiency</L><L as="dd">{product.efficiency}%</L></L>}</L>}
+        <L as="div" className="product-purchase"><L as="div" className="product-quantity" role="group" aria-label="Quantity"><L as="button" type="button" aria-label="Decrease quantity" onClick={() => setQuantity(value => Math.max(1, value - 1))} disabled={unavailable || quantity <= 1}><FiMinus aria-hidden="true" /></L><L as="output" aria-live="polite" aria-label="Selected quantity">{quantity}</L><L as="button" type="button" aria-label="Increase quantity" onClick={() => setQuantity(value => value + 1)} disabled={unavailable || (maxQuantity !== null && quantity >= maxQuantity)}><FiPlus aria-hidden="true" /></L></L><L as="button" type="button" className="public-button product-add-button" onClick={add} disabled={unavailable}><FiPlus aria-hidden="true" />{unavailable ? 'Unavailable' : preOrder ? 'Add pre-order to project' : 'Add to project'}</L></L>
+        <L as="div" className="product-secondary-actions"><L as="button" type="button" onClick={compare}><FiColumns aria-hidden="true" />Compare equipment</L><Link href="/contact">Ask about this product <FiArrowRight aria-hidden="true" /></Link></L>
+        <L as="p" className="product-action-notice" role="status">{notice}</L>
+        <L as="p" className="product-order-note">Add equipment to your project list, then review your configuration before ordering.</L>
+      </L>
+    </L>
+    <L as="div" className="product-information"><L as="section" aria-labelledby="overview-title"><L as="h2" id="overview-title">Overview</L><L as="p">{product.description || 'A detailed description is not available for this equipment yet.'}</L><L as="details" className="product-warranty"><L as="summary"><FiShield aria-hidden="true" />Warranty & project fit<FiPlus aria-hidden="true" /></L><L as="p">{product.warranty || 'Warranty details are not listed. Confirm coverage with the team before ordering.'}</L><L as="p">Review the specifications against your system requirements before confirming your equipment.</L></L></L><L as="section" aria-labelledby="specifications-title"><L as="h2" id="specifications-title">Technical specifications</L>{specifications.length ? <L as="dl" className="product-specifications">{specifications.map(([label, value]) => <L as="div" key={label}><L as="dt">{label}</L><L as="dd">{readableValue(value)}</L></L>)}</L> : <L as="p">Specifications have not been listed yet. Contact us for product details.</L>}</L></L>
+    {related.length > 0 && <L as="section" className="product-related" aria-labelledby="related-title"><L as="div" className="product-related-heading"><L as="h2" id="related-title">Similar equipment</L><Link href={`/equipments?category=${encodeURIComponent(product.category || '')}`}>Browse category <FiArrowRight aria-hidden="true" /></Link></L><L as="div" className="product-related-list">{related.map(item => <Link key={item.id} href={`/products/${item.id}`}><SiteImage src={item.image} alt="" width={56} height={56} loading="lazy" /><L as="div"><L as="h3">{item.name}</L><L as="p">{item.brand || item.company_name || item.category}</L></L><L as="strong">{formatPrice(item.discountPrice ?? item.discount_price ?? item.price ?? item.regularPrice)}</L><FiArrowRight aria-hidden="true" /></Link>)}</L></L>}
+    {comparison && <ProductComparisonModal onClose={() => setComparison(false)} />}
+  </L>;
 }

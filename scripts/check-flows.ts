@@ -2,7 +2,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { GET, POST } from '../app/api/v1/[...path]/route';
+import { GET, POST } from '../app/api/[...path]/route';
 import { releaseStockForOrder } from '../src/routes/inventory';
 import { pool } from '../src/db/client';
 
@@ -17,7 +17,7 @@ const orderIds: string[] = [];
 const requestIds: string[] = [];
 let checks = 0;
 async function call(path: string, body?: unknown, token?: string, expected = 200) {
-  const request = new NextRequest(`${origin}/api/v1${path}`, {
+  const request = new NextRequest(`${origin}/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -40,8 +40,8 @@ try {
   }
   const [customer, other] = customers;
   await call('/auth/signup', { ...profile, email: emails[0].toUpperCase() }, undefined, 409);
-  await call('/auth/login', { email: emails[0].toUpperCase(), password, role: 'customer' });
-  await call('/auth/login', { email: emails[0], password: 'wrong-password', role: 'customer' }, undefined, 401);
+  await call('/auth/login', { email: emails[0].toUpperCase(), password });
+  await call('/auth/login', { email: emails[0], password: 'wrong-password' }, undefined, 401);
   await call('/auth/me', undefined, customer.token);
   await call('/admin/users', undefined, customer.token, 403);
   const { appliances } = await call('/appliances');
@@ -75,7 +75,7 @@ try {
   await call('/auth/reset-password', { token: resetToken, newPassword: `${password}-new` });
   await call('/auth/reset-password', { token: resetToken, newPassword: `${password}-other` }, undefined, 401);
   await call('/auth/me', undefined, customer.token, 401);
-  await call('/auth/login', { email: emails[0], password: `${password}-new`, role: 'customer' });
+  await call('/auth/login', { email: emails[0], password: `${password}-new` });
   console.log(`PASS: ${checks} live API checks (signup, login, catalog, estimates, orders, tracking, COD, cancellation, ownership, notifications, recovery protection).`);
 } finally {
   // Strictly scoped to the disposable records created by this invocation.

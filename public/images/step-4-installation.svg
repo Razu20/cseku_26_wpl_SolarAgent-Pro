@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360" fill="none" role="img" aria-labelledby="installation-title installation-description">
+  <title id="installation-title">Solar installation and commissioning</title>
+  <desc id="installation-description">A solar array secured to mounting supports, connected to an inverter, with a completed commissioning check.</desc>
+  <defs>
+    <clipPath id="installation-panel"><path d="M80 224 146 98H350L284 224Z"/></clipPath>
+  </defs>
+  <path fill="#eff6ff" d="M0 0h600v360H0z"/>
+  <circle cx="500" cy="61" r="98" fill="#dbeafe"/>
+  <path d="M38 311h524" stroke="#bfdbfe" stroke-width="2"/>
+  <path d="m52 282 254 0 26 29H52Z" fill="#dbeafe"/>
+  <circle cx="87" cy="62" r="20" fill="#fbbf24"/>
+  <path d="M87 30V20m0 84V94m32-32h10m-84 0h10m55-23 7-7M64 85l-7 7m53-7 7 7M64 39l-7-7" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+  <path d="M110 219v78m160-78v78m-154-65h148m-148 0 148 65" stroke="#475569" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M97 300h26m134 0h26" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+  <path d="m80 224 66-126h204l-66 126Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+  <g clip-path="url(#installation-panel)" stroke="#93c5fd" stroke-width="2">
+    <path d="m197 98-66 126m117-126-66 126m117-126-66 126M124 140h204m-226 42h204"/>
+    <path d="m172 98-66 126m116-126-66 126m117-126-66 126m117-126-66 126M135 119h204m-225 42h204m-225 42h204" opacity=".45" stroke-width="1"/>
+  </g>
+  <path d="M87 230h198l69-130" stroke="#64748b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M290 221v31c0 11 9 20 20 20h72c12 0 22-10 22-22v-12" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M395 109v-8m84 8v-8" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+  <rect x="381" y="109" width="115" height="146" rx="7" fill="white" stroke="#0f172a" stroke-width="3"/>
+  <rect x="399" y="126" width="79" height="34" rx="3" fill="#dbeafe"/>
+  <path d="M410 149v-8m10 8v-13m10 13v-18" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="465" cy="142" r="4" fill="#1d4ed8"/>
+  <path d="m443 175-18 27h16l-6 22 21-30h-17Z" fill="#fbbf24" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M396 239h20m7 0h20m7 0h20" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="504" cy="263" r="33" fill="#fbbf24"/>
+  <path d="m489 263 10 10 20-22" stroke="#0f172a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

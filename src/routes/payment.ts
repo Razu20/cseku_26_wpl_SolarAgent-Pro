@@ -100,7 +100,7 @@ paymentRoutes.get('/sslcommerz/simulator', (req, res) => {
         </div>
 
         <div class="btn-group">
-          <form method="POST" action="/api/v1/payments/sslcommerz/success">
+          <form method="POST" action="/api/payments/sslcommerz/success">
             <input type="hidden" name="tran_id" value="${tran_id}">
             <input type="hidden" name="val_id" value="SIM_${Date.now()}">
             <input type="hidden" name="amount" value="${amount}">
@@ -108,13 +108,13 @@ paymentRoutes.get('/sslcommerz/simulator', (req, res) => {
             <button class="btn btn-pay" style="width: 100%;" type="submit">✓ Simulate Successful Payment</button>
           </form>
 
-          <form method="POST" action="/api/v1/payments/sslcommerz/fail">
+          <form method="POST" action="/api/payments/sslcommerz/fail">
             <input type="hidden" name="tran_id" value="${tran_id}">
             <input type="hidden" name="return_url" value="${return_url || ''}">
             <button class="btn btn-fail" style="width: 100%;" type="submit">✕ Simulate Payment Failure</button>
           </form>
 
-          <form method="POST" action="/api/v1/payments/sslcommerz/cancel">
+          <form method="POST" action="/api/payments/sslcommerz/cancel">
             <input type="hidden" name="tran_id" value="${tran_id}">
             <input type="hidden" name="return_url" value="${return_url || ''}">
             <button class="btn btn-cancel" style="width: 100%;" type="submit">Cancel Transaction</button>

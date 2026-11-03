@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { assignOrderTechnician, refreshTechnicianAvailability, activeTechnicianOrder, TechnicianWorkflowError } from '../services/technicianWorkflow';
 import { Router } from '../lib/router';
 import { z } from 'zod';
 import { desc, eq, and, sql } from 'drizzle-orm';
@@ -29,36 +30,11 @@ technicianRoutes.post('/technicians/check-conflict', async (req, res) => {
 
     const { technicianId, scheduledDate, scheduledSlot, excludeOrderId } = parsed.data;
 
-    // Look for active assignments on the same date
-    const existingAssignments = await db.select().from(technicianAssignments).where(
-      and(
-        eq(technicianAssignments.technicianId, technicianId),
-        eq(technicianAssignments.scheduledDate, scheduledDate),
-        sql`${technicianAssignments.status} != 'cancelled'`
-      )
-    );
-
-    const conflicting = existingAssignments.find((a) => {
-      if (excludeOrderId && a.orderId === excludeOrderId) return false;
-      if (a.scheduledSlot === 'full_day' || scheduledSlot === 'full_day') return true;
-      return a.scheduledSlot === scheduledSlot;
-    });
-
-    if (conflicting) {
-      const [conflictingOrder] = await db.select().from(orders).where(eq(orders.id, conflicting.orderId));
-      return res.json({
-        hasConflict: true,
-        conflictingOrder: conflictingOrder ? {
-          orderNumber: conflictingOrder.orderNumber,
-          customerName: conflictingOrder.customerName,
-          district: conflictingOrder.district,
-          scheduledDate: conflicting.scheduledDate,
-          scheduledSlot: conflicting.scheduledSlot,
-        } : null,
-        message: `Technician is already booked on ${scheduledDate} for Order #${conflictingOrder?.orderNumber || 'Active Job'}.`,
-      });
-    }
-
+    const assignments = await db.select().from(orders).where(activeTechnicianOrder(technicianId));
+    const conflict = assignments.find(order => order.id !== excludeOrderId);
+    if (conflict) return res.json({ hasConflict: true, conflictingOrder: { orderNumber: conflict.orderNumber, customerName: conflict.customerName, district: conflict.district, scheduledDate: conflict.scheduledDate, scheduledSlot: conflict.scheduledSlot }, message: 'This technician has an active project and cannot take another until completion.' });
+    const [technician] = await db.select().from(technicians).where(eq(technicians.id, technicianId));
+    if (!technician?.active || !technician.userId || technician.availability !== 'available') return res.json({ hasConflict: true, message: 'This technician is unavailable.' });
     return res.json({
       hasConflict: false,
       message: 'Technician is fully available for this date and time slot.',
@@ -79,23 +55,9 @@ technicianRoutes.get('/technicians/recommend', async (req, res) => {
 
     const allTechs = await db.select().from(technicians).where(eq(technicians.active, true));
 
-    // Get assignments on the given date if date is provided
-    let bookedTechIds = new Set<string>();
-    if (scheduledDate) {
-      const booked = await db.select().from(technicianAssignments).where(
-        and(
-          eq(technicianAssignments.scheduledDate, scheduledDate),
-          sql`${technicianAssignments.status} != 'cancelled'`
-        )
-      );
-      for (const b of booked) {
-        if (b.scheduledSlot === 'full_day' || scheduledSlot === 'full_day' || b.scheduledSlot === scheduledSlot) {
-          bookedTechIds.add(b.technicianId);
-        }
-      }
-    }
-
-    const scored = allTechs.map((tech) => {
+    const activeOrders = await db.select({ technicianId: orders.technicianId }).from(orders).where(sql`${orders.technicianId} IS NOT NULL AND ${orders.status} NOT IN ('completed', 'cancelled', 'refunded')`);
+    const bookedTechIds = new Set(activeOrders.map(order => order.technicianId));
+    const scored = allTechs.filter(tech => tech.userId && tech.availability === 'available' && !bookedTechIds.has(tech.id)).map((tech) => {
       let score = 50; // base score
       const isBooked = bookedTechIds.has(tech.id);
       if (isBooked) score -= 100; // heavy penalty for conflict
@@ -147,128 +109,16 @@ technicianRoutes.get('/technicians/recommend', async (req, res) => {
 // 2. ASSIGN TECHNICIAN TO ORDER (WITH CONFLICT PREVENTION)
 // ==========================================
 technicianRoutes.post('/admin/assign-technician', requireAuth, requireRole(['admin']), async (req, res) => {
+  const parsed = z.object({ orderId: z.string().uuid(), technicianId: z.string().uuid(), scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), scheduledSlot: z.enum(['full_day', 'morning', 'afternoon']).default('full_day'), notes: z.string().max(2000).optional() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   try {
-    const schema = z.object({
-      orderId: z.string().uuid(),
-      technicianId: z.string().uuid(),
-      scheduledDate: z.string().min(8),
-      scheduledSlot: z.string().optional().default('full_day'),
-      notes: z.string().optional(),
+    const result = await db.transaction(async tx => {
+      const [order] = await tx.select().from(orders).where(eq(orders.id, parsed.data.orderId)).for('update');
+      if (!order) throw new TechnicianWorkflowError('Project not found.', 404);
+      return assignOrderTechnician(tx, order, parsed.data.technicianId, parsed.data.scheduledDate, parsed.data.scheduledSlot, parsed.data.notes);
     });
-
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
-    const { orderId, technicianId, scheduledDate, scheduledSlot, notes } = parsed.data;
-
-    const result = await db.transaction(async (tx) => {
-      const [currentOrder] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update');
-      if (!currentOrder) { const error = new Error('order_not_found'); error.name = 'OrderNotFound'; throw error; }
-      if (!canTransitionOrderStatus(currentOrder.status, 'assigned')) { const error = new Error('invalid_order_status_transition'); error.name = 'TechnicianScheduleConflict'; throw error; }
-      await tx.select().from(technicians).where(eq(technicians.id, technicianId)).for('update');
-      const existingAssignments = await tx.select().from(technicianAssignments).where(
-        and(
-          eq(technicianAssignments.technicianId, technicianId),
-          eq(technicianAssignments.scheduledDate, scheduledDate),
-          sql`${technicianAssignments.status} != 'cancelled'`
-        )
-      );
-
-      const conflict = existingAssignments.find((a) => {
-        if (a.orderId === orderId) return false;
-        return a.scheduledSlot === 'full_day' || scheduledSlot === 'full_day' || a.scheduledSlot === scheduledSlot;
-      });
-
-      if (conflict) {
-        const error = new Error('technician_schedule_conflict');
-        error.name = 'TechnicianScheduleConflict';
-        throw error;
-      }
-
-      const [tech] = await tx.select().from(technicians).where(eq(technicians.id, technicianId));
-      if (!tech || !tech.active) {
-        const error = new Error('technician_not_available');
-        error.name = 'TechnicianNotAvailable';
-        throw error;
-      }
-
-      const [existing] = await tx.select().from(technicianAssignments).where(and(eq(technicianAssignments.orderId, orderId), eq(technicianAssignments.technicianId, technicianId)));
-      if (existing && existing.scheduledDate === scheduledDate && existing.scheduledSlot === scheduledSlot && existing.status !== 'cancelled') return { assignment: existing, order: currentOrder, technician: tech };
-      await tx.update(technicianAssignments).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(technicianAssignments.orderId, orderId));
-      if (currentOrder.technicianId && currentOrder.technicianId !== technicianId) await tx.update(technicians).set({ activeJobs: sql`GREATEST(0, ${technicians.activeJobs} - 1)` }).where(eq(technicians.id, currentOrder.technicianId));
-      const [assignment] = await tx.insert(technicianAssignments).values({
-        orderId,
-        technicianId,
-        scheduledDate,
-        scheduledSlot,
-        status: 'assigned',
-        notes,
-      }).returning();
-
-      const [order] = await tx.update(orders).set({
-        technicianId,
-        scheduledDate,
-        scheduledSlot,
-        status: 'assigned',
-        installationStatus: 'assigned',
-        notes: notes ? `${notes}` : undefined,
-        updatedAt: new Date(),
-      }).where(eq(orders.id, orderId)).returning();
-
-      if (!order) {
-        const error = new Error('order_not_found');
-        error.name = 'OrderNotFound';
-        throw error;
-      }
-
-      const [updatedTech] = await tx.update(technicians).set({
-        activeJobs: (tech.activeJobs || 0) + (currentOrder.technicianId === technicianId ? 0 : 1),
-        availability: 'busy',
-        updatedAt: new Date(),
-      }).where(eq(technicians.id, tech.id)).returning();
-
-      await tx.insert(notifications).values({
-        role: 'technician',
-        userId: updatedTech.userId || undefined,
-        title: `New Assignment: Order #${order.orderNumber}`,
-        message: `You have been scheduled for physical installation of a ${order.projectType.toUpperCase()} system on ${scheduledDate} (${scheduledSlot}).`,
-        type: 'assignment',
-        link: '/technician',
-      });
-
-      if (order.userId) {
-        await tx.insert(notifications).values({
-          role: 'customer',
-          userId: order.userId,
-          title: `Technician Assigned: Order #${order.orderNumber}`,
-          message: `Certified engineer ${updatedTech.name} has been assigned for your installation on ${scheduledDate}.`,
-          type: 'assignment',
-          link: '/customer',
-        });
-      }
-
-      return { assignment, order, technician: updatedTech };
-    });
-
-    return res.json({
-      success: true,
-      ...result,
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === 'TechnicianScheduleConflict') {
-      return res.status(409).json({
-        error: 'technician_schedule_conflict',
-        message: 'This technician is already booked on this date/time. Please select another technician or change schedule.',
-      });
-    }
-    if (err instanceof Error && err.name === 'TechnicianNotAvailable') {
-      return res.status(409).json({ error: 'technician_not_available', message: 'The selected technician is inactive or unavailable.' });
-    }
-    if (err instanceof Error && err.name === 'OrderNotFound') {
-      return res.status(404).json({ error: 'order_not_found' });
-    }
-    return res.status(500).json({ error: (err as Error).message });
-  }
+    return res.json({ success: true, ...result });
+  } catch (error) { return res.status(error instanceof TechnicianWorkflowError ? error.status : 503).json({ message: error instanceof TechnicianWorkflowError ? error.message : 'Unable to assign this technician.' }); }
 });
 
 // ==========================================
@@ -301,11 +151,11 @@ technicianRoutes.get('/technician/dashboard', requireAuth, requireRole(['technic
     const pendingEarnings = totalEarnings - paidEarnings;
 
     const completedJobs = assignedOrders.filter((o) => o.status === 'completed' || o.installationStatus === 'completed').length;
-    const activeJobs = assignedOrders.filter((o) => ['assigned', 'installation_in_progress'].includes(o.status)).length;
+    const activeJobs = assignedOrders.filter(o => !['completed', 'cancelled', 'refunded'].includes(o.status)).length;
     const pendingJobs = assignedOrders.filter((o) => o.status === 'submitted' || o.status === 'awaiting_payment').length;
 
     return res.json({
-      profile: tech,
+      profile: { ...tech, activeJobs, availability: activeJobs ? 'busy' : tech.availability === 'on_leave' ? 'on_leave' : 'available' },
       stats: {
         totalJobs: assignedOrders.length,
         completedJobs: Math.max(completedJobs, tech.completedJobs || 0),
@@ -316,7 +166,7 @@ technicianRoutes.get('/technician/dashboard', requireAuth, requireRole(['technic
         pendingEarnings,
         rating: Number(tech.rating || 4.85),
       },
-      recentJobs: assignedOrders.slice(0, 10),
+      recentJobs: assignedOrders,
       recentPayments: payments.slice(0, 10),
     });
   } catch (err) {
@@ -327,14 +177,18 @@ technicianRoutes.get('/technician/dashboard', requireAuth, requireRole(['technic
 // Technician Job Status Update (e.g. En Route -> Installation in progress -> Completed)
 technicianRoutes.patch('/technician/jobs/:orderId/status', requireAuth, requireRole(['technician']), async (req: AuthenticatedRequest, res) => {
   try {
+    const id = z.string().uuid().safeParse(req.params.orderId);
+    const parsed = z.object({ status: z.enum(['installation_in_progress', 'completed']), completionNotes: z.string().trim().max(4000).optional() }).safeParse(req.body);
+    if (!id.success || !parsed.success) return res.status(400).json({ message: 'Invalid project update.' });
+    const { status, completionNotes } = parsed.data;
+    if (status === 'completed' && (!completionNotes || completionNotes.length < 10)) return res.status(400).json({ message: 'Add a completion report of at least 10 characters before confirming this project.' });
     return await db.transaction(async (tx) => {
-    const { orderId } = req.params;
-    const { status, completionNotes } = req.body; // 'installation_in_progress' | 'completed'
+    const orderId = id.data;
 
     const [order] = await tx.select().from(orders).where(eq(orders.id, String(orderId))).for('update');
     if (!order) return res.status(404).json({ error: 'order_not_found' });
 
-    let [tech] = await tx.select().from(technicians).where(eq(technicians.userId, req.user!.id));
+    let [tech] = await tx.select().from(technicians).where(eq(technicians.userId, req.user!.id)).for('update');
     if (!tech || order.technicianId !== tech.id) {
       return res.status(403).json({ error: 'job_assignment_access_denied' });
     }
@@ -351,6 +205,8 @@ technicianRoutes.patch('/technician/jobs/:orderId/status', requireAuth, requireR
       await tx.update(orders).set({
         status: 'completed',
         installationStatus: 'completed',
+        completionFeedback: completionNotes,
+        completedAt: new Date(),
         notes: completionNotes ? `${order.notes || ''}\n[Completion Note]: ${completionNotes}` : order.notes,
         updatedAt: new Date(),
       }).where(eq(orders.id, order.id));
@@ -365,8 +221,7 @@ technicianRoutes.patch('/technician/jobs/:orderId/status', requireAuth, requireR
       if (tech) {
         await tx.update(technicians).set({
           completedJobs: (tech.completedJobs || 0) + 1,
-          activeJobs: Math.max(0, (tech.activeJobs || 1) - 1),
-          availability: (tech.activeJobs || 1) > 1 ? 'busy' : 'available',
+
           updatedAt: new Date(),
         }).where(eq(technicians.id, tech.id));
 
@@ -383,6 +238,8 @@ technicianRoutes.patch('/technician/jobs/:orderId/status', requireAuth, requireR
         });
       }
 
+      await refreshTechnicianAvailability(tx, tech.id);
+
       // 5. Automatically Deduct Hardware Stock from Warehouse
       await deductStockForInstallation(order.id, tx);
 
@@ -392,7 +249,7 @@ technicianRoutes.patch('/technician/jobs/:orderId/status', requireAuth, requireR
           role: 'customer',
           userId: order.userId,
           title: `Installation Completed: Order #${order.orderNumber}`,
-          message: `Your ${order.projectType.toUpperCase()} system installation has been successfully commissioned. Net-metering certificate is now active.`,
+          message: `Your ${order.projectType.toUpperCase()} system installation has been successfully commissioned. You can now review your technician in your project workspace.`,
           type: 'order',
           link: '/customer',
         });

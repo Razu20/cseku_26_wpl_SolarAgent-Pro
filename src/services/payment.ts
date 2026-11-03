@@ -66,10 +66,10 @@ export async function initializeSslCommerzPayment(input: SslcommerzInitInput): P
       formParams.append('total_amount', String(input.totalAmount));
       formParams.append('currency', 'BDT');
       formParams.append('tran_id', transactionId);
-      formParams.append('success_url', `${apiUrl}/api/v1/payments/sslcommerz/success`);
-      formParams.append('fail_url', `${apiUrl}/api/v1/payments/sslcommerz/fail`);
-      formParams.append('cancel_url', `${apiUrl}/api/v1/payments/sslcommerz/cancel`);
-      formParams.append('ipn_url', `${apiUrl}/api/v1/payments/sslcommerz/ipn`);
+      formParams.append('success_url', `${apiUrl}/api/payments/sslcommerz/success`);
+      formParams.append('fail_url', `${apiUrl}/api/payments/sslcommerz/fail`);
+      formParams.append('cancel_url', `${apiUrl}/api/payments/sslcommerz/cancel`);
+      formParams.append('ipn_url', `${apiUrl}/api/payments/sslcommerz/ipn`);
       formParams.append('cus_name', input.customerName);
       formParams.append('cus_email', input.customerEmail || 'customer@solaragent.com.bd');
       formParams.append('cus_add1', input.customerAddress || 'Dhaka');
@@ -110,7 +110,7 @@ export async function initializeSslCommerzPayment(input: SslcommerzInitInput): P
   }
 
   // Deterministic Sandbox Gateway URL / Simulator for local development.
-  const sandboxGatewayUrl = `${apiUrl}/api/v1/payments/sslcommerz/simulator?tran_id=${transactionId}&amount=${input.totalAmount}&order_id=${input.orderId}&return_url=${encodeURIComponent(`${frontendUrl}/customer?payment=success&tran_id=${transactionId}`)}`;
+  const sandboxGatewayUrl = `${apiUrl}/api/payments/sslcommerz/simulator?tran_id=${transactionId}&amount=${input.totalAmount}&order_id=${input.orderId}&return_url=${encodeURIComponent(`${frontendUrl}/customer?payment=success&tran_id=${transactionId}`)}`;
 
   return {
     gatewayUrl: sandboxGatewayUrl,

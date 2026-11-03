@@ -107,6 +107,8 @@ async function migrate() {
     `);
     // Initialize availability only when adding the missing legacy columns.
     await client.query(`UPDATE inventory_items SET available_quantity = GREATEST(0, quantity - reserved_quantity - damaged_quantity) WHERE available_quantity <> GREATEST(0, quantity - reserved_quantity - damaged_quantity)`);
+    await client.query(await readFile(new URL('../../drizzle/supplier_submissions.sql', import.meta.url), 'utf8'));
+    await client.query(await readFile(new URL('../../drizzle/works_technician_feedback.sql', import.meta.url), 'utf8'));
     await client.query('COMMIT');
     console.log('Database migration completed successfully.');
   } catch (error) {

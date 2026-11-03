@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
-import { apiRouter } from '../../../../src/api';
-import { createRequest, createResponse } from '../../../../src/lib/router';
-import { allowRequest } from '../../../../src/lib/rateLimit';
+import { apiRouter } from '../../../src/api';
+import { createRequest, createResponse } from '../../../src/lib/router';
+import { allowRequest } from '../../../src/lib/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +33,7 @@ async function readBody(request: NextRequest) {
   } catch { throw new Error('invalid_json'); }
 }
 async function handler(request: NextRequest) {
-  const pathname = request.nextUrl.pathname.replace(/^\/api\/v1/, '') || '/';
+  const pathname = request.nextUrl.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS' } });
   if (request.method === 'HEAD') return new Response(null, { status: 405 });
   // Callback requests originate at the provider; they are verified server-side.

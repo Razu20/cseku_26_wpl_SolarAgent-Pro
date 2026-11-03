@@ -69,7 +69,7 @@ export function createRequest(request:NextRequest, body:any):Request {
   const headers:Record<string,string>={}; request.headers.forEach((v,k)=>{headers[k]=v;});
   return {
     method: request.method,
-    pathname: request.nextUrl.pathname.replace(/^\/api\/v1/, '') || '/',
+    pathname: request.nextUrl.pathname.replace(/^\/api(?=\/|$)/, '') || '/',
     body,
     params: {},
     query,
