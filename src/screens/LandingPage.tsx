@@ -9,13 +9,13 @@ import { HomePage } from './HomePage';
 import { SiteFooter } from '../components/SiteFooter';
 import { HowWeWork } from '../components/HowWeWork';
 import { SiteImage } from '../components/SiteImage';
-/* global HTMLFormElement, FormData */
+/* global HTMLFormElement, FormData, HTMLButtonElement */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LocaleLink as Link } from '../i18n/LocaleProvider';
 import { LanguageSwitcher } from '../i18n/LocaleProvider';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { FiArrowRight, FiSun, FiWind, FiZap, FiLayers, FiShield, FiTool, FiMenu, FiX, FiShoppingBag, FiSearch, FiGitMerge, FiPlus, FiSliders } from 'react-icons/fi';
+import { FiArrowRight, FiSun, FiWind, FiZap, FiLayers, FiShield, FiTool, FiMenu, FiX, FiShoppingBag, FiSearch, FiGitMerge, FiPlus, FiSliders, FiCheck } from 'react-icons/fi';
 import type { IconType } from 'react-icons';
 import { api } from '../lib/api';
 import { dashboardPath } from '../lib/workspace';
@@ -48,6 +48,11 @@ export function LandingPage({ children }: { children?: React.ReactNode } = {}) {
   const [cartCount, setCartCount] = useState(0);
   const [compareCount, setCompareCount] = useState(0);
   const [account, setAccount] = useState('/login');
+  const [bagPulse, setBagPulse] = useState(false);
+  const [toast, setToast] = useState<{ name: string; id: number } | null>(null);
+  const [flyers, setFlyers] = useState<{ id: number; startX: number; startY: number; dx: number; dy: number }[]>([]);
+  const bagBtnRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     const update = () => { setCartCount(getProjectCart().items.reduce((n, item) => n + item.quantity, 0)); setCompareCount(getComparisonList().length); };
     update();
@@ -57,30 +62,85 @@ export function LandingPage({ children }: { children?: React.ReactNode } = {}) {
     return () => { window.removeEventListener('solaragent:project-updated', update); window.removeEventListener('solaragent:compare-updated', update); };
   }, []);
   useEffect(() => { setMenu(false); }, [pathname]);
+
+  function triggerAddAnimation(productName: string, sourceEl?: HTMLElement | null) {
+    const id = Date.now() + Math.random();
+    const bagRect = bagBtnRef.current?.getBoundingClientRect();
+    const srcRect = sourceEl?.getBoundingClientRect();
+
+    if (bagRect && srcRect) {
+      const startX = srcRect.left + srcRect.width / 2;
+      const startY = srcRect.top + srcRect.height / 2;
+      const dx = bagRect.left + bagRect.width / 2 - startX;
+      const dy = bagRect.top + bagRect.height / 2 - startY;
+      setFlyers(prev => [...prev, { id, startX, startY, dx, dy }]);
+      window.setTimeout(() => {
+        setFlyers(prev => prev.filter(f => f.id !== id));
+        setBagPulse(true);
+        window.setTimeout(() => setBagPulse(false), 550);
+      }, 480);
+    } else {
+      setBagPulse(true);
+      window.setTimeout(() => setBagPulse(false), 550);
+    }
+
+    setToast({ name: productName, id });
+    window.setTimeout(() => {
+      setToast(current => (current?.id === id ? null : current));
+    }, 3200);
+  }
+
   return <L as="div" className="public-site" id="site-top">
     <L as="a" className="public-skip" href="#main-content">Skip to content</L>
     <L as="header" className="public-header"><L as="div" className="public-container public-header-top">
       <Link href="/" className="public-brand"><FiSun aria-hidden="true" />SolarAgent<L as="span">Pro</L></Link>
-      <L as="div" className="public-header-actions"><LanguageSwitcher /><Link href={account}>{account === '/login' ? 'Sign in' : 'My portal'}</Link><L as="button" onClick={() => setDrawer(true)} aria-label={`Open project equipment, ${cartCount} items`}><FiShoppingBag /> <L as="span">{cartCount}</L></L><L as="button" className="public-menu-toggle" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="public-navigation" aria-label={menu ? 'Close navigation' : 'Open navigation'}>{menu ? <FiX /> : <FiMenu />}<L as="span">Menu</L></L></L>
+      <L as="div" className="public-header-actions"><LanguageSwitcher /><Link href={account}>{account === '/login' ? 'Sign in' : 'My portal'}</Link><L as="button" ref={bagBtnRef} className={`public-bag-button ${bagPulse ? 'is-pulsing' : ''}`} onClick={() => setDrawer(true)} aria-label={`Open project equipment, ${cartCount} items`}><FiShoppingBag /> <L as="span">{cartCount}</L></L><L as="button" className="public-menu-toggle" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="public-navigation" aria-label={menu ? 'Close navigation' : 'Open navigation'}>{menu ? <FiX /> : <FiMenu />}<L as="span">Menu</L></L></L>
     </L><L as="nav" id="public-navigation" aria-label="Main navigation" className={`public-navigation public-container ${menu ? 'is-open' : ''}`}>{navigation.map(([href, label]) => <Link href={href} key={href} aria-current={pathname === href ? 'page' : undefined}>{label}</Link>)}</L></L>
     <L as="main" id="main-content"><PublicMotion route={pathname}>
       {children}
       {pathname === '/' && <HomePage />}
       {pathname === '/about' && <><Intro label="About SolarAgent Pro" title="Make informed energy decisions.">A place to plan renewable energy projects and choose equipment with a clearer understanding of your needs.</Intro><L as="section" className="public-container public-split public-section"><L as="figure" className="public-film-feature"><CinematicVideo /><L as="figcaption">Renewable energy in motion</L></L><L as="div"><L as="h2">Planning and equipment, brought together.</L><L as="p">SolarAgent Pro connects system planning with an equipment catalog and project workspace. Compare components, organize your equipment list, and keep track of your project as it develops.</L><L as="p">Our approach begins with practical questions: what you need to power, where the system will operate, and what matters to your budget.</L><Action href="/project-types">Explore your options</Action></L></L><L as="section" className="public-band"><L as="div" className="public-container public-split"><L as="h2">Clarity at every step.</L><L as="div"><L as="p">Equipment specifications, system requirements, and project costs should be easy to review. We help you bring those decisions together before moving forward.</L><Link className="public-text-link" href="/how-we-work">Our process <FiArrowRight /></Link></L></L></L><ExistingWorks /></>}
       {pathname === '/project-types' && <><Intro label="Project types" title="Find the energy system that fits.">Start with your site and energy needs. Explore the available approaches, then take a closer look at the equipment.</Intro><L as="section" className="public-container public-section">{types.map(({ name, description, category, Icon }, i) => <L as="article" className="public-detail-row" key={name}><L as="div" className="public-row-number">0{i + 1}<Icon aria-hidden="true" /></L><L as="h2">{name}</L><L as="div"><L as="p">{description}</L><Link className="public-text-link" href={`/equipments${category ? `?category=${encodeURIComponent(category)}` : ''}`}>Explore equipment <FiArrowRight /></Link></L></L>)}</L><PublicCTA /></>}
-      {pathname === '/equipments' && <EquipmentCatalog onCompare={() => setComparison(true)} compareCount={compareCount} onDetails={(id) => router.push(`/products/${id}`)} />}
+      {pathname === '/equipments' && <EquipmentCatalog onCompare={() => setComparison(true)} compareCount={compareCount} onDetails={(id) => router.push(`/products/${id}`)} onAdded={triggerAddAnimation} />}
       {pathname === '/how-we-work' && <HowWeWork />}
       {pathname === '/solar-calculator' && <SolarCalculatorPage />}
       {pathname === '/contact' && <Contact />}
     </PublicMotion></L>
     <SiteFooter portalHref={account} />
+    {flyers.map(f => (
+      <span
+        key={f.id}
+        className="equipment-fly-pill"
+        aria-hidden="true"
+        style={{
+          left: f.startX,
+          top: f.startY,
+          ['--fly-dx' as string]: `${f.dx}px`,
+          ['--fly-dy' as string]: `${f.dy}px`,
+        }}
+      >
+        <FiShoppingBag /> +1
+      </span>
+    ))}
+    {toast && (
+      <div className="equipment-added-toast" role="status" aria-live="polite">
+        <span className="equipment-toast-check"><FiCheck aria-hidden="true" /></span>
+        <div>
+          <strong>{toast.name}</strong>
+          <small>Added to your project equipment list ({cartCount})</small>
+        </div>
+        <button type="button" onClick={() => { setToast(null); setDrawer(true); }}>
+          View list <FiArrowRight aria-hidden="true" />
+        </button>
+      </div>
+    )}
     <ProjectDrawer isOpen={drawer} onClose={() => setDrawer(false)} onOpenCompare={() => { setDrawer(false); setComparison(true); }} />
     {comparison && <ProductComparisonModal onClose={() => setComparison(false)} />}
   </L>;
 }
 function PublicCTA() { return <L as="section" className="public-container public-cta"><L as="h2">Let’s plan your next step.</L><Action href="/contact">Discuss your project</Action></L>; }
 
-function EquipmentCatalog({ onCompare, compareCount, onDetails }: { onCompare: () => void; compareCount: number; onDetails: (id: string) => void }) {
+function EquipmentCatalog({ onCompare, compareCount, onDetails, onAdded }: { onCompare: () => void; compareCount: number; onDetails: (id: string) => void; onAdded: (name: string, el?: HTMLElement | null) => void }) {
   const [products, setProducts] = useState<any[]>([]);
   const [categoryDirectory, setCategoryDirectory] = useState<any[]>([]);
   const params = useSearchParams();
@@ -94,6 +154,19 @@ function EquipmentCatalog({ onCompare, compareCount, onDetails }: { onCompare: (
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const [cartQtyMap, setCartQtyMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const syncCart = () => {
+      const map: Record<string, number> = {};
+      for (const item of getProjectCart().items) map[item.product.id] = item.quantity;
+      setCartQtyMap(map);
+    };
+    syncCart();
+    window.addEventListener('solaragent:project-updated', syncCart);
+    return () => window.removeEventListener('solaragent:project-updated', syncCart);
+  }, []);
   useEffect(() => { setCategory(queryCategory); }, [queryCategory]);
   useEffect(() => { let active = true; api<{ categories: any[] }>('/categories').then(data => { if (active) setCategoryDirectory(data.categories || []); }).catch(() => {}); return () => { active = false; }; }, [attempt]);
   useEffect(() => { let active = true; setStatus('loading'); api<{ products: any[] }>('/products').then(data => { if (active) { setProducts(data.products || []); setStatus('ready'); } }).catch(() => { if (active) setStatus('error'); }); return () => { active = false; }; }, [attempt]);
@@ -125,7 +198,7 @@ function EquipmentCatalog({ onCompare, compareCount, onDetails }: { onCompare: (
         <L as="div" className="equipment-results">{results.map(p => <L as="article" key={p.id} className="public-equipment-row">
           <L as="div" className="public-equipment-image"><SiteImage src={p.image} alt={p.name} width={72} height={72} loading="lazy" /></L>
           <L as="div" className="equipment-item-copy"><L as="span" className="public-eyebrow">{p.company_name || p.brand || p.category}</L><L as="h2"><Link href={`/products/${p.id}`}>{p.name}</Link></L><L as="p">{[p.model, p.capacity ? `${p.capacity} ${p.capacityUnit || 'W'}` : null, p.category].filter(Boolean).join(' · ')}</L><L as="span" className="equipment-stock">{inStock(p) ? 'In stock' : p.availability === 'pre_order' ? 'Pre-order' : 'Out of stock'}</L></L>
-          <L as="div" className="public-equipment-actions"><L as="strong">৳{price(p).toLocaleString()}<L as="small"> / {p.unit || 'unit'}</L></L><L as="button" className="public-button" disabled={!inStock(p) && p.availability !== 'pre_order'} onClick={() => { addToProjectCart(p); setNotice(`${p.name} added to your project.`); }}><FiPlus aria-hidden="true" />Add to project</L><L as="div"><L as="button" className="public-text-link" onClick={() => onDetails(p.id)}>Details</L><L as="button" className="public-text-link" onClick={() => { const result = addToComparison(p); setNotice(result.added ? `${p.name} added to comparison.` : result.reason || 'Already in comparison.'); }}>Compare</L></L></L>
+          <L as="div" className="public-equipment-actions"><L as="strong">৳{price(p).toLocaleString()}<L as="small"> / {p.unit || 'unit'}</L></L><L as="button" className={`public-button public-add-btn ${addedIds[p.id] ? 'is-added' : ''}`} disabled={!inStock(p) && p.availability !== 'pre_order'} onClick={(event) => { addToProjectCart(p); setNotice(`${p.name} added to your project.`); setAddedIds(prev => ({ ...prev, [p.id]: true })); onAdded(p.name, event.currentTarget); window.setTimeout(() => setAddedIds(prev => ({ ...prev, [p.id]: false })), 1500); }}>{addedIds[p.id] ? <FiCheck aria-hidden="true" /> : <FiPlus aria-hidden="true" />}{addedIds[p.id] ? 'Added!' : cartQtyMap[p.id] ? `Add more (${cartQtyMap[p.id]} in list)` : 'Add to project'}</L><L as="div"><L as="button" className="public-text-link" onClick={() => onDetails(p.id)}>Details</L><L as="button" className="public-text-link" onClick={() => { const result = addToComparison(p); setNotice(result.added ? `${p.name} added to comparison.` : result.reason || 'Already in comparison.'); }}>Compare</L></L></L>
         </L>)}</L>
       </>}
     </L>
