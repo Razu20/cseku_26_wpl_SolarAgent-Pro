@@ -12,6 +12,8 @@ test('translates navigation, validation and dynamic messages while preserving un
   assert.equal(translate('Estimated total: ৳150,000', 'bn'), 'আনুমানিক মোট: ৳১৫০,০০০');
   assert.equal(translate('Order ORD-123 placed. Track its progress in Orders.', 'bn'), 'অর্ডার ORD-123 করা হয়েছে। অর্ডার তালিকায় অগ্রগতি দেখুন।');
   assert.equal(translate('Set a quantity from 1 to 100 for Ceiling fan.', 'bn'), 'সিলিং ফ্যান-এর পরিমাণ ১ থেকে ১০০ দিন।');
+  assert.equal(translate('Package selected for this recommendation.', 'bn'), 'এই সুপারিশের জন্য প্যাকেজটি নির্বাচন করা হয়েছে।');
+  assert.equal(translate('Unable to create the project.', 'bn'), 'প্রকল্প তৈরি করা যায়নি।');
   assert.equal(translate('Customer project AC-102', 'bn'), 'Customer project AC-102');
   assert.equal(translate('Estimated total: ৳150,000', 'en'), 'Estimated total: ৳150,000');
 });

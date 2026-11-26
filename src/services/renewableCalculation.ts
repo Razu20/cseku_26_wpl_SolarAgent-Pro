@@ -251,10 +251,10 @@ export async function calculateRenewableProject(input: CalculationInput, data?: 
   const annualSavingsBdt = Number((totalAnnualGenerationKwh * tariffBdt).toFixed(2));
 
   // 8. Cost & Pricing Calculation
-  const panelPriceEach = selectedPanel ? Number(selectedPanel.regularPrice) : 18500;
+  const panelPriceEach = selectedPanel ? Number(selectedPanel.regularPrice) : 13500;
   const panelsTotal = panelCount * panelPriceEach;
 
-  const inverterPriceEach = selectedInverter ? Number(selectedInverter.regularPrice) : 115000;
+  const inverterPriceEach = selectedInverter ? Number(selectedInverter.regularPrice) : 42000;
   const inverterTotal = inverterPriceEach;
 
   const batteryPriceEach = selectedBattery ? Number(selectedBattery.regularPrice) : 0;
@@ -271,7 +271,7 @@ export async function calculateRenewableProject(input: CalculationInput, data?: 
   // Electrical BOS (Distribution, SPD, Breakers, Cables)
   const dcBoxItem = allElectrical.find((e) => e.sku.includes('DC-BOX')) || allElectrical[0];
   const cableItem = allElectrical.find((e) => e.sku.includes('CABLE')) || allElectrical[1];
-  const electricalTotal = (dcBoxItem ? Number(dcBoxItem.regularPrice) : 12500) + (cableItem ? Number(cableItem.regularPrice) : 9500);
+  const electricalTotal = (dcBoxItem ? Number(dcBoxItem.regularPrice) : 4900) + (cableItem ? Number(cableItem.regularPrice) : 3250);
 
   // Installation rate based on capacity
   const totalCapacityKwp = Number((solarCapacityKwp + (turbineCount * (selectedTurbine?.wattage || 1000) / 1000)).toFixed(2));

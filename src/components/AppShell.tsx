@@ -6,7 +6,7 @@ import { LocaleElement as L, useLocale } from '../i18n/LocaleProvider';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LocaleLink as Link } from '../i18n/LocaleProvider';
 import { LanguageSwitcher } from '../i18n/LocaleProvider';
-import { FiSearch, FiMenu, FiX, FiSun, FiGrid, FiUsers, FiClipboard, FiTool, FiTruck, FiAward, FiCreditCard, FiZap, FiBox, FiBriefcase, FiLayers, FiPackage, FiSettings, FiExternalLink, FiLogOut, FiActivity, FiPlus, FiInbox, FiCheckSquare, FiUser, FiHelpCircle, FiStar } from 'react-icons/fi';
+import { FiSearch, FiMenu, FiX, FiSun, FiGrid, FiUsers, FiClipboard, FiTool, FiTruck, FiAward, FiCreditCard, FiZap, FiBox, FiBriefcase, FiLayers, FiPackage, FiSettings, FiExternalLink, FiLogOut, FiActivity, FiPlus, FiInbox, FiCheckSquare, FiUser, FiHelpCircle, FiStar, FiMonitor } from 'react-icons/fi';
 import { dashboardPath, canOpenWorkspace } from '../lib/workspace';
 import { api } from '../lib/api';
 import { usePathname, useRouter } from 'next/navigation';
@@ -40,6 +40,7 @@ const supplierLinks = [
 
 const customerLinks = [
   { label: 'Plan', path: '/customer#plan', Icon: FiZap, group: 'Customer workspace' },
+  { label: 'Simulation', path: '/simulation', Icon: FiMonitor, group: 'Customer workspace' },
   { label: 'Orders', path: '/customer#orders', Icon: FiPackage, group: 'Customer workspace' },
   { label: 'Packages', path: '/customer#packages', Icon: FiStar, group: 'Customer workspace' },
   { label: 'Support', path: '/customer#support', Icon: FiHelpCircle, group: 'Customer workspace' },

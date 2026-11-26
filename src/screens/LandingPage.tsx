@@ -2,6 +2,7 @@
 import { LocaleElement as L } from '../i18n/LocaleProvider';
 
 import { CinematicVideo } from '../components/CinematicVideo';
+import { SolarCalculatorPage } from './SolarCalculatorPage';
 import { PublicMotion } from '../components/PublicMotion';
 import { ExistingWorks } from '../components/ExistingWorks';
 import { HomePage } from './HomePage';
@@ -23,7 +24,7 @@ import { addToComparison, getComparisonList } from '../lib/comparisonStore';
 import { ProjectDrawer } from '../components/ProjectDrawer';
 import { ProductComparisonModal } from '../components/ProductComparisonModal';
 
-const navigation = [['/', 'Home'], ['/about', 'About us'], ['/project-types', 'Project types'], ['/equipments', 'Equipments'], ['/how-we-work', 'How we work'], ['/contact', 'Contact us']];
+const navigation = [['/', 'Home'], ['/about', 'About us'], ['/project-types', 'Project types'], ['/equipments', 'Equipments'], ['/solar-calculator', 'Solar Calculator'], ['/how-we-work', 'How we work'], ['/contact', 'Contact us']];
 const types: { name: string; description: string; category: string; Icon: IconType }[] = [
   { name: 'Solar energy', description: 'Make use of your rooftop or available land. Explore panels and inverters for grid-connected or standalone systems.', category: 'Solar Panel', Icon: FiSun },
   { name: 'Wind energy', description: 'Explore turbines for locations with a suitable wind resource. Site conditions and measured wind speed guide the design.', category: 'Wind Turbine', Icon: FiWind },
@@ -69,6 +70,7 @@ export function LandingPage({ children }: { children?: React.ReactNode } = {}) {
       {pathname === '/project-types' && <><Intro label="Project types" title="Find the energy system that fits.">Start with your site and energy needs. Explore the available approaches, then take a closer look at the equipment.</Intro><L as="section" className="public-container public-section">{types.map(({ name, description, category, Icon }, i) => <L as="article" className="public-detail-row" key={name}><L as="div" className="public-row-number">0{i + 1}<Icon aria-hidden="true" /></L><L as="h2">{name}</L><L as="div"><L as="p">{description}</L><Link className="public-text-link" href={`/equipments${category ? `?category=${encodeURIComponent(category)}` : ''}`}>Explore equipment <FiArrowRight /></Link></L></L>)}</L><PublicCTA /></>}
       {pathname === '/equipments' && <EquipmentCatalog onCompare={() => setComparison(true)} compareCount={compareCount} onDetails={(id) => router.push(`/products/${id}`)} />}
       {pathname === '/how-we-work' && <HowWeWork />}
+      {pathname === '/solar-calculator' && <SolarCalculatorPage />}
       {pathname === '/contact' && <Contact />}
     </PublicMotion></L>
     <SiteFooter portalHref={account} />

@@ -14,6 +14,8 @@ import { InventoryPage } from '../../src/screens/InventoryPage';
 import { TicketsPage } from '../../src/screens/TicketsPage';
 import { RecommendationPage } from '../../src/screens/RecommendationPage';
 import { MonitoringPage } from '../../src/screens/MonitoringPage';
+import { SimulationPage } from '../../src/screens/SimulationPage';
+import { SolarCalculatorPage } from '../../src/screens/SolarCalculatorPage';
 import { AuditPage } from '../../src/screens/AuditPage';
 import { AdminPanelPage } from '../../src/screens/AdminPanelPage';
 import { CustomerPanelPage } from '../../src/screens/CustomerPanelPage';
@@ -49,7 +51,7 @@ export default function Page() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
 
-  if (['/', '/about', '/project-types', '/equipments', '/how-we-work', '/contact'].includes(pathname)) return <LandingPage key={pathname} />;
+  if (['/', '/about', '/project-types', '/equipments', '/how-we-work', '/contact', '/solar-calculator'].includes(pathname)) return <LandingPage key={pathname} />;
   if (segments[0] === 'products' && segments[1]) return <LandingPage><ProductDetailsPage id={segments[1]} /></LandingPage>;
   if (pathname === '/forgot-password') return <RecoveryPage />;
   if (pathname === '/reset-password') return <RecoveryPage reset />;
@@ -67,6 +69,7 @@ export default function Page() {
     case '/tickets': content = <TicketsPage />; break;
     case '/recommendations': content = <RecommendationPage />; break;
     case '/monitoring': content = <MonitoringPage />; break;
+    case '/simulation': content = <SimulationPage />; break;
     case '/audit': content = <AuditPage />; break;
     case '/supplier/add-equipment': content = <SupplierSubmissionPage key={pathname} kind="equipment" />; break;
     case '/supplier/add-project': content = <SupplierSubmissionPage key={pathname} kind="project" />; break;
